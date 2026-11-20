@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Ultimate Analiz Pro v7</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: system-ui, sans-serif; background: #0b0f19; color: #ffffff; font-size: 14px; }
+        .nav-btn.active { background: #10b981; color: #0b0f19; font-weight: 800; }
+        
+        /* Astigmat ve Göz Dostu Yüksek Kontrastlı & Kalın Font Rozetler */
+        .badge-35-ust-var { background-color: #143818 !important; color: #00FF66 !important; font-weight: 800; border: 1.5px solid #2ECC71; font-size: 13px; }
+        .badge-35-ust-yok { background-color: #003630 !important; color: #00FFFF !important; font-weight: 800; border: 1.5px solid #00ACC1; font-size: 13px; }
+        .badge-25-ust-var { background-color: #1E5620 !important; color: #E8F5E9 !important; font-weight: 800; border: 1.5px solid #7CB342; font-size: 13px; }
+        .badge-25-ust-yok { background-color: #004D40 !important; color: #B2DFDB !important; font-weight: 800; border: 1.5px solid #26A69A; font-size: 13px; }
+        .badge-kg-var { background-color: #38006B !important; color: #FF80AB !important; font-weight: 800; border: 1.5px solid #AB47BC; font-size: 13px; }
+        .badge-25-alt { background-color: #5C0000 !important; color: #FF8A80 !important; font-weight: 800; border: 1.5px solid #E57373; font-size: 13px; }
+        
+        /* Tablo Okunabilirlik İyileştirmeleri */
+        table th { font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #cbd5e1; }
+        table td { font-size: 13px; font-weight: 600; padding-top: 12px; padding-bottom: 12px; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Sol Menü -->
+    <aside class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col justify-between p-4">
+        <div>
+            <div class="flex items-center pb-4 mb-4 border-b border-slate-800">
+                <i class="fa-solid fa-futbol text-emerald-400 text-3xl mr-3"></i>
+                <div>
+                    <div class="font-extrabold text-white text-base leading-none">ULTIMATE</div>
+                    <div class="text-emerald-400 text-xs font-bold tracking-widest mt-0.5">ANALİZ PRO v7</div>
+                </div>
+            </div>
+            <nav class="space-y-2 text-sm font-semibold">
+                <button onclick="setCat('all')" id="nav-all" class="nav-btn active w-full flex justify-between items-center px-3.5 py-3 rounded-xl hover:bg-slate-800">
+                    <span><i class="fa-solid fa-list w-6"></i> Tüm Bülten</span><span id="c-all" class="bg-slate-800 px-2.5 py-0.5 rounded-full text-slate-200 font-bold">0</span>
+                </button>
+                <button onclick="setCat('star5')" id="nav-star5" class="nav-btn w-full flex justify-between items-center px-3.5 py-3 rounded-xl hover:bg-slate-800">
+                    <span><i class="fa-solid fa-star text-amber-400 w-6"></i> 5 Yıldız Banko</span><span id="c-star5" class="bg-slate-800 px-2.5 py-0.5 rounded-full text-amber-400 font-bold">0</span>
+                </button>
+                <button onclick="setCat('bomb')" id="nav-bomb" class="nav-btn w-full flex justify-between items-center px-3.5 py-3 rounded-xl hover:bg-slate-800">
+                    <span><i class="fa-solid fa-rocket text-rose-500 w-6"></i> Gol Bombaları</span><span id="c-bomb" class="bg-slate-800 px-2.5 py-0.5 rounded-full text-rose-400 font-bold">0</span>
+                </button>
+                <button onclick="setCat('rev')" id="nav-rev" class="nav-btn w-full flex justify-between items-center px-3.5 py-3 rounded-xl hover:bg-slate-800">
+                    <span><i class="fa-solid fa-fire text-orange-500 w-6"></i> Reversal (1/2)</span><span id="c-rev" class="bg-slate-800 px-2.5 py-0.5 rounded-full text-orange-400 font-bold">0</span>
+                </button>
+                <button onclick="setCat('duel')" id="nav-duel" class="nav-btn w-full flex justify-between items-center px-3.5 py-3 rounded-xl hover:bg-slate-800">
+                    <span><i class="fa-solid fa-scale-balanced text-indigo-400 w-6"></i> Dengeli Düello</span><span id="c-duel" class="bg-slate-800 px-2.5 py-0.5 rounded-full text-indigo-400 font-bold">0</span>
+                </button>
+                <button onclick="setCat('draw')" id="nav-draw" class="nav-btn w-full flex justify-between items-center px-3.5 py-3 rounded-xl hover:bg-slate-800">
+                    <span><i class="fa-solid fa-handshake text-cyan-400 w-6"></i> Beraberlik</span><span id="c-draw" class="bg-slate-800 px-2.5 py-0.5 rounded-full text-cyan-400 font-bold">0</span>
+                </button>
+                <button onclick="setCat('fav')" id="nav-fav" class="nav-btn w-full flex justify-between items-center px-3.5 py-3 rounded-xl hover:bg-slate-800">
+                    <span><i class="fa-solid fa-ticket text-emerald-400 w-6"></i> Kupon Sepetim</span><span id="c-fav" class="bg-emerald-500/20 px-2.5 py-0.5 rounded-full text-emerald-400 font-extrabold">0</span>
+                </button>
+            </nav>
+        </div>
+        <div class="space-y-2.5 pt-4 border-t border-slate-800 text-sm font-semibold">
+            <button onclick="loadEmbeddedBulten()" class="w-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 py-2.5 rounded-xl text-emerald-300 font-extrabold">105 Maçlık Bülteni Yükle</button>
+            <button onclick="clearAll()" class="w-full bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white py-2.5 rounded-xl">Tabloyu Temizle</button>
+        </div>
+    </aside>
+
+    <!-- Ana İçerik -->
+    <main class="flex-1 flex flex-col h-screen overflow-y-auto bg-slate-950">
+        <header class="h-16 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-6 sticky top-0 z-10 shadow-md">
+            <div class="flex items-center space-x-3">
+                <h1 id="page-title" class="font-extrabold text-white text-base">Tüm Analiz Bülteni</h1>
+                <span id="match-count" class="bg-emerald-500/15 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full">0 Maç</span>
+            </div>
+            <div>
+                <input type="file" id="excel-file" accept=".xlsx,.xls,.csv" class="hidden" onchange="readExcel(event)">
+                <button onclick="document.getElementById('excel-file').click()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 px-5 py-2 rounded-xl text-xs font-extrabold cursor-pointer shadow">
+                    <i class="fa-solid fa-file-excel mr-1.5 text-sm"></i> Yeni Excel Yükle (.xlsx)
+                </button>
+            </div>
+        </header>
+
+        <div class="p-6 space-y-5 flex-1">
+            <!-- Üst Kartlar -->
+            <div class="grid grid-cols-5 gap-4 text-xs font-bold">
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800"><span class="text-slate-400 tracking-wider">TOPLAM MAÇ</span><div id="st-all" class="text-2xl font-black text-white mt-1">0</div></div>
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800"><span class="text-amber-400 tracking-wider">⭐⭐⭐⭐⭐ BANKO</span><div id="st-5s" class="text-2xl font-black text-amber-400 mt-1">0</div></div>
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800"><span class="text-rose-400 tracking-wider">🚀 GOL BOMBASI</span><div id="st-bm" class="text-2xl font-black text-rose-400 mt-1">0</div></div>
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800"><span class="text-orange-400 tracking-wider">🔥 REVERSAL</span><div id="st-rv" class="text-2xl font-black text-orange-400 mt-1">0</div></div>
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800"><span class="text-emerald-400 tracking-wider">ORT. BEKLENEN GOL</span><div id="st-avg" class="text-2xl font-black text-emerald-400 mt-1">0.00</div></div>
+            </div>
+
+            <!-- Arama ve Filtreler -->
+            <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 grid grid-cols-7 gap-3 text-sm font-semibold">
+                <input type="text" id="f-search" oninput="render()" placeholder="🔍 Takım veya Lig ara..." class="bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-white font-medium placeholder-slate-400">
+                <select id="f-league" onchange="render()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-slate-200"><option value="">🏆 Tüm Ligler</option></select>
+                <select id="f-date" onchange="render()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-slate-200"><option value="">📅 Tüm Tarihler</option></select>
+                <select id="f-bet" onchange="render()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-slate-200"><option value="">🎯 Tüm Öneriler</option></select>
+                <select id="f-sort-time" onchange="render()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-slate-200">
+                    <option value="">⏱️ Saat Sıralama</option>
+                    <option value="asc">Erkenden Gece (Artan)</option>
+                    <option value="desc">Geçten Erkene (Azalan)</option>
+                </select>
+                <select id="f-sort-star" onchange="render()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-slate-200">
+                    <option value="">⭐ Güven / xTG Sırala</option>
+                    <option value="desc">En Yüksek Güven (5★)</option>
+                    <option value="xtg">En Yüksek Beklenen Gol</option>
+                </select>
+                <button onclick="resetF()" class="bg-slate-800 hover:bg-slate-700 rounded-lg font-bold text-slate-200 py-2.5">Filtreyi Sıfırla</button>
+            </div>
+
+            <!-- Tablo -->
+            <div class="bg-slate-900 rounded-xl border border-slate-800 overflow-x-auto shadow-xl">
+                <table class="w-full text-left border-collapse whitespace-nowrap">
+                    <thead>
+                        <tr class="bg-slate-950 border-b border-slate-800 text-slate-300 uppercase">
+                            <th class="p-3.5 text-center">Kupon</th>
+                            <th class="p-3.5">Lig & Tarih</th>
+                            <th class="p-3.5">Karşılaşma</th>
+                            <th class="p-3.5 text-center">Ev GF/GA</th>
+                            <th class="p-3.5 text-center">Dep GF/GA</th>
+                            <th class="p-3.5 text-center">2.5+ (Ev/Dep)</th>
+                            <th class="p-3.5 text-center">TG (Ev/Dep)</th>
+                            <th class="p-3.5 text-center">Skor</th>
+                            <th class="p-3.5">Bahis Önerisi</th>
+                            <th class="p-3.5 text-center">Durum</th>
+                            <th class="p-3.5 text-center">Güven</th>
+                            <th class="p-3.5">Sistem / Potansiyel</th>
+                            <th class="p-3.5 text-center">Sil</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody" class="divide-y divide-slate-800/80"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Gönderdiğin Excel'deki 105 Maçın Ham TSV Verisi (Otomatik Dönüştürücü İle)
+        const rawTSV = `İspanya La Liga	Sun 22 Nov	16:00	FC Barcelona	Villarreal	2.50	1.33	4.00	1.50	1.17	1.33	5.17	2.83	100%	67%	83%	67%	50%	50%	4.00	75%	50%	1.17	🚀 GOL BOMBASI
+İsviçre Süper Ligi	Sat 21 Nov	20:00	Lugano	Grasshopper	2.71	0.83	2.86	1.00	0.71	2.17	3.57	3.17	86%	67%	86%	50%	57%	33%	3.37	68%	45%	1.88	💪 GÜÇLÜ FAVORİ
+İsviçre Süper Ligi	Sat 21 Nov	22:30	Sion	Servette	2.17	1.00	2.00	1.50	1.17	1.67	3.17	3.17	83%	67%	67%	67%	33%	33%	3.17	67%	33%	1.17	📊 STANDART
+İsviçre Süper Ligi	Sun 22 Nov	16:00	Zurich	St. Gallen	2.00	1.50	2.17	1.50	1.83	1.83	4.00	3.33	100%	100%	100%	50%	33%	50%	3.67	75%	42%	0.50	🚀 GOL BOMBASI
+İsviçre Süper Ligi	Sun 22 Nov	18:30	Lausanne Sport	Vaduz	0.33	0.14	1.50	1.43	2.67	2.43	4.17	3.86	83%	100%	67%	100%	67%	43%	4.02	84%	55%	0.19	🚀 GOL BOMBASI
+İsviçre Süper Ligi	Sun 22 Nov	18:30	Basel	Luzern	0.67	0.50	1.17	1.17	1.83	2.50	3.00	3.67	67%	100%	67%	83%	50%	50%	3.34	75%	50%	0.17	🔥 2.5 ÜST ADAYI
+Hollanda Eredivisie	Sun 22 Nov	18:45	Go Ahead Eagles	Fortuna Sittard	2.20	2.00	2.80	2.00	1.60	1.50	4.40	3.50	100%	83%	80%	67%	80%	67%	3.95	74%	74%	0.20	🔥 2.5 ÜST ADAYI
+İsviçre Süper Ligi	Sat 28 Nov	20:00	Grasshopper	Basel	0.86	1.57	1.43	2.00	2.29	2.00	3.71	4.00	100%	86%	57%	86%	57%	43%	3.86	72%	50%	-0.71	🔥 2.5 ÜST ADAYI
+İsviçre Süper Ligi	Sat 28 Nov	22:30	Servette	Lausanne Sport	1.57	0.71	1.14	0.43	0.86	1.00	2.00	1.43	71%	29%	43%	14%	0	14%	1.72	28%	7%	0.86	🛡️ ALT EĞİLİMLİ
+Almanya Bundesliga	Fri 20 Nov	22:30	Bayern Munich	FC Koln	2.50	0.25	5.00	0.75	1.00	2.00	6.00	2.75	100%	75%	100%	50%	100%	25%	4.38	75%	62%	2.25	🚀 GOL BOMBASI
+Almanya Bundesliga	Sat 21 Nov	17:30	Elversberg	SC Freiburg	2.25	1.75	3.00	1.50	2.00	1.25	5.00	2.75	100%	75%	100%	75%	75%	25%	3.88	88%	50%	0.50	🚀 GOL BOMBASI
+Almanya Bundesliga	Sat 21 Nov	17:30	Monchengladbach	Dortmund	0.25	2.00	1.75	1.50	2.50	1.00	4.25	2.50	75%	50%	75%	50%	50%	50%	3.38	62%	50%	-1.75	💪 GÜÇLÜ FAVORİ
+Almanya Bundesliga	Sat 21 Nov	17:30	Union Berlin	RB Leipzig	1.20	0.75	1.20	1.00	1.40	2.75	2.60	3.75	60%	100%	40%	50%	40%	50%	3.18	45%	45%	0.45	📊 STANDART
+Almanya Bundesliga	Sat 21 Nov	17:30	Eintracht Frankfurt	Hoffenheim	1.75	0.75	1.75	1.25	1.75	2.25	3.50	3.50	75%	100%	75%	75%	75%	50%	3.50	75%	62%	1.00	🔥 2.5 ÜST ADAYI
+Almanya Bundesliga	Sat 21 Nov	17:30	Leverkusen	Paderborn	2.25	0.75	2.50	0.50	1.25	1.25	3.75	1.75	100%	50%	75%	50%	50%	25%	2.75	62%	38%	1.50	💪 GÜÇLÜ FAVORİ
+Almanya Bundesliga	Sat 21 Nov	20:30	Schalke 04	Stuttgart	0.50	1.20	0	1.60	0.75	2.00	0.75	3.60	25%	80%	0	60%	0	40%	2.18	30%	20%	-0.70	🛡️ ALT EĞİLİMLİ
+Almanya Bundesliga	Sun 22 Nov	17:30	Augsburg	FSV Mainz	1.20	2.25	1.80	2.75	1.40	1.75	3.20	4.50	100%	75%	80%	75%	40%	75%	3.85	78%	57%	-1.05	🚀 GOL BOMBASI
+Almanya Bundesliga	Sun 22 Nov	19:30	Werder Bremen	Hamburger SV	2.50	0.60	2.50	0.80	1.25	2.60	3.75	3.40	100%	80%	75%	60%	75%	60%	3.58	68%	68%	1.90	💪 GÜÇLÜ FAVORİ
+Almanya 2. Bundesliga	Fri 20 Nov	20:30	Arminia Bielefeld	Magdeburg	2.20	1.00	2.40	1.20	1.20	1.20	3.60	2.40	100%	100%	100%	40%	60%	0	3.00	70%	30%	1.20	🔥 2.5 ÜST ADAYI
+Almanya 2. Bundesliga	Fri 20 Nov	20:30	Darmstadt	Heidenheim	1.50	0.80	1.33	1.20	1.00	2.20	2.33	3.40	67%	80%	50%	80%	33%	60%	2.87	65%	46%	0.70	📊 STANDART
+Polonya Ekstraklasa	Sun 22 Nov	16:45	Katowice	Lech Poznan	2.50	2.40	2.67	2.40	1.17	1.40	3.83	3.80	83%	100%	83%	100%	67%	40%	3.82	92%	54%	0.10	🚀 GOL BOMBASI
+Almanya 2. Bundesliga	Sat 21 Nov	15:00	Hanover	Greuther Furth	1.60	0.83	1.40	1.17	1.20	2.17	2.60	3.33	80%	100%	60%	67%	20%	17%	2.97	64%	18%	0.77	📊 STANDART
+Almanya 2. Bundesliga	Sat 21 Nov	15:00	Wolfsburg	Holstein Kiel	2.20	0.20	2.80	0.40	1.20	1.40	4.00	1.80	80%	40%	60%	20%	60%	20%	2.90	40%	40%	2.00	💪 GÜÇLÜ FAVORİ
+Almanya 2. Bundesliga	Sat 21 Nov	22:30	St. Pauli	Bochum	1.40	1.80	1.20	1.20	1.20	1.20	2.40	2.40	80%	80%	40%	60%	20%	0	2.40	50%	10%	-0.40	📊 STANDART
+Almanya 2. Bundesliga	Sun 22 Nov	15:30	Energie Cottbus	Hertha BSC	1.00	2.67	1.80	2.33	1.80	0.83	3.60	3.17	100%	67%	60%	67%	40%	33%	3.39	64%	36%	-1.67	💪 GÜÇLÜ FAVORİ
+Almanya 2. Bundesliga	Sun 22 Nov	15:30	Karlsruher SC	Osnabruck	1.50	0.80	1.67	1.20	1.83	1.80	3.50	3.00	83%	80%	83%	40%	33%	20%	3.25	62%	26%	0.70	📊 STANDART
+Almanya 2. Bundesliga	Sun 22 Nov	15:30	Kaiserslautern	Dynamo Dresden	2.00	0.33	1.20	1.17	0.60	2.67	1.80	3.83	60%	100%	40%	83%	0	33%	2.82	62%	16%	1.67	💪 GÜÇLÜ FAVORİ
+İngiltere Premier Lig	Sat 21 Nov	15:30	Man City	Fulham	2.40	1.00	2.20	0.60	1.40	0.80	3.60	1.40	60%	40%	60%	20%	40%	0	2.50	40%	20%	1.40	💪 GÜÇLÜ FAVORİ
+İngiltere Premier Lig	Sat 21 Nov	18:00	Tottenham	Ipswich	1.40	0.80	1.40	1.80	1.20	2.60	2.60	4.40	80%	80%	40%	80%	40%	80%	3.50	60%	60%	0.60	📊 STANDART
+İngiltere Premier Lig	Sat 21 Nov	18:00	Coventry	Crystal Palace	1.20	0.80	1.40	0.60	1.80	2.20	3.20	2.80	60%	80%	60%	40%	60%	40%	3.00	50%	50%	0.40	📊 STANDART
+İngiltere Premier Lig	Sat 21 Nov	18:00	Chelsea	Leeds Utd	2.00	1.00	2.60	0.60	1.60	1.00	4.20	1.60	100%	60%	60%	20%	60%	0	2.90	40%	30%	1.00	📊 STANDART
+İngiltere Premier Lig	Sat 21 Nov	18:00	Aston Villa	Sunderland	1.00	0.20	1.20	1.20	1.40	2.60	2.60	3.80	80%	100%	60%	60%	20%	40%	3.20	60%	30%	0.80	📊 STANDART
+İngiltere Premier Lig	Sat 21 Nov	18:00	Bournemouth	Nottingham Forest	1.60	1.00	1.40	1.20	0.80	1.80	2.20	3.00	80%	100%	20%	60%	20%	40%	2.60	40%	30%	0.60	📊 STANDART
+İngiltere Premier Lig	Sat 21 Nov	20:30	Newcastle	Arsenal	1.00	2.40	1.20	1.00	1.40	0.60	2.60	1.60	60%	40%	60%	20%	40%	0	2.10	40%	20%	-1.40	💪 GÜÇLÜ FAVORİ
+İngiltere Premier Lig	Sun 22 Nov	17:00	Hull City	Brighton	1.40	1.80	1.40	2.20	1.00	1.20	2.40	3.40	80%	80%	40%	40%	40%	40%	2.90	40%	40%	-0.40	📊 STANDART
+İngiltere Premier Lig	Sun 22 Nov	19:30	Liverpool	Man Utd	1.00	0.60	0.80	0.80	1.20	1.60	2.00	2.40	60%	100%	40%	20%	20%	20%	2.20	30%	20%	0.40	🛡️ ALT EĞİLİMLİ
+İngiltere Premier Lig	Mon 23 Nov	23:00	Brentford	Everton	2.00	1.20	2.00	0.80	0.60	1.00	2.60	1.80	100%	60%	60%	20%	0	20%	2.20	40%	10%	0.80	🛡️ ALT EĞİLİMLİ
+İngiltere Championship	Sat 21 Nov	15:30	Southampton	Derby	2.71	0.71	2.86	1.00	0.71	2.14	3.57	3.14	71%	100%	71%	57%	71%	29%	3.36	64%	50%	2.00	💪 GÜÇLÜ FAVORİ
+İngiltere Championship	Sat 21 Nov	15:30	Norwich	Cardiff	1.29	0.29	1.86	0.86	1.71	2.00	3.57	2.86	71%	86%	71%	71%	43%	29%	3.22	71%	36%	1.00	🔥 2.5 ÜST ADAYI
+İngiltere Championship	Sat 21 Nov	15:30	Millwall	QP Rangers	1.57	1.29	2.14	1.14	1.29	1.57	3.43	2.71	86%	86%	86%	57%	57%	29%	3.07	72%	43%	0.28	🔥 2.5 ÜST ADAYI
+İngiltere Championship	Sat 21 Nov	18:00	Wolves	Charlton	2.00	0.71	1.86	0.86	1.00	2.29	2.86	3.14	71%	100%	57%	71%	43%	43%	3.00	64%	43%	1.29	📊 STANDART
+İngiltere Championship	Sat 21 Nov	18:00	West Ham	Preston	1.43	0.14	2.57	0.71	1.57	2.43	4.14	3.14	100%	86%	86%	71%	57%	43%	3.64	78%	50%	1.29	🚀 GOL BOMBASI
+İngiltere Championship	Sat 21 Nov	18:00	Swansea	West Brom	2.00	1.86	1.57	1.43	0.43	1.14	2.00	2.57	57%	71%	43%	57%	29%	29%	2.29	50%	29%	0.14	🛡️ ALT EĞİLİMLİ
+İngiltere Championship	Sat 21 Nov	18:00	Stoke City	Birmingham	1.86	1.86	1.71	1.29	0.86	0.86	2.57	2.14	71%	57%	57%	57%	29%	14%	2.36	57%	22%	0	📊 STANDART
+İngiltere Championship	Sat 21 Nov	18:00	Sheffield Utd	Watford	1.57	0.14	1.29	0.57	1.00	2.00	2.29	2.57	57%	57%	43%	29%	29%	29%	2.43	36%	29%	1.43	💪 GÜÇLÜ FAVORİ
+İsviçre Süper Ligi	Sat 28 Nov	20:00	Vaduz	Zurich	1.50	1.29	2.33	1.71	2.00	2.14	4.33	3.86	100%	86%	100%	71%	67%	57%	4.10	86%	62%	0.21	🚀 GOL BOMBASI
+İngiltere Championship	Sat 21 Nov	18:00	Lincoln City	Wrexham	0.71	0.86	1.14	0.71	2.29	1.57	3.43	2.29	86%	71%	71%	29%	57%	14%	2.86	50%	36%	-0.15	📊 STANDART
+İngiltere Championship	Sat 21 Nov	18:00	Bolton	Portsmouth	0.86	1.29	1.29	0.86	2.14	0.71	3.43	1.57	71%	43%	71%	29%	43%	14%	2.50	50%	28%	-0.43	📊 STANDART
+İngiltere Championship	Sun 22 Nov	15:00	Burnley	Blackburn	0.71	0.86	1.14	1.14	1.43	1.86	2.57	3.00	86%	71%	57%	71%	29%	57%	2.79	64%	43%	-0.15	📊 STANDART
+İspanya La Liga	Fri 20 Nov	23:00	Athletic Club	Espanyol	1.83	1.17	1.83	1.17	0.83	1.17	2.67	2.33	83%	83%	67%	50%	33%	0	2.50	58%	16%	0.66	📊 STANDART
+İspanya La Liga	Sat 21 Nov	16:00	Alaves	Deportivo	1.67	1.00	1.83	1.17	1.00	1.33	2.83	2.50	67%	67%	50%	33%	17%	33%	2.67	42%	25%	0.67	📊 STANDART
+İspanya La Liga	Sat 21 Nov	18:15	Rayo	Valencia	2.00	1.40	1.80	1.00	1.40	1.20	3.20	2.20	100%	40%	80%	40%	20%	40%	2.70	60%	30%	0.60	📊 STANDART
+İspanya La Liga	Sat 21 Nov	20:30	Sevilla	Real Betis	1.67	1.83	1.17	1.33	1.17	1.17	2.33	2.50	67%	67%	50%	33%	33%	17%	2.42	42%	25%	-0.16	📊 STANDART
+İspanya La Liga	Sat 21 Nov	23:00	Real Madrid	Celta Vigo	3.00	0.80	3.40	0.20	0.60	0.80	4.00	1.00	80%	40%	80%	20%	80%	0	2.50	50%	40%	2.20	💪 GÜÇLÜ FAVORİ
+İsviçre Süper Ligi	Sat 21 Nov	20:00	Young Boys	Thun	2.00	1.71	3.14	2.86	2.43	2.86	5.57	5.71	100%	100%	86%	100%	86%	86%	5.64	93%	86%	0.29	🚀 GOL BOMBASI
+İspanya La Liga	Sun 22 Nov	18:15	Racing	Real Sociedad	1.83	1.50	1.83	2.17	1.83	2.17	3.67	4.33	100%	83%	100%	83%	50%	67%	4.00	92%	58%	0.33	🚀 GOL BOMBASI
+İspanya La Liga	Sun 22 Nov	20:30	Osasuna	Malaga	1.50	0.33	0.83	0.50	0.67	1.83	1.50	2.33	67%	83%	0	33%	0	17%	1.92	16%	8%	1.17	🛡️ ALT EĞİLİMLİ
+İspanya La Liga	Sun 22 Nov	23:00	Getafe	Atletico	2.00	2.50	1.33	1.83	0.67	0.83	2.00	2.67	67%	83%	17%	67%	17%	17%	2.34	42%	17%	-0.50	📊 STANDART
+İspanya Segunda	Fri 20 Nov	22:30	FC Andorra	Leganes	1.00	0.71	1.67	0.71	1.83	2.00	3.50	2.71	67%	71%	67%	43%	67%	29%	3.11	55%	48%	0.29	📊 STANDART
+İspanya Segunda	Sat 21 Nov	16:00	Sabadell	Granada	2.00	1.86	1.33	1.57	0.67	1.29	2.00	2.86	50%	71%	33%	57%	33%	43%	2.43	45%	38%	0.14	📊 STANDART
+İspanya Segunda	Sat 21 Nov	18:15	Real Sociedad B	Cadiz	0.71	0.50	1.14	1.17	1.71	1.83	2.86	3.00	57%	100%	43%	50%	43%	33%	2.93	46%	38%	0.21	📊 STANDART
+İspanya Segunda	Sat 21 Nov	20:30	Castellon	Eldense	2.20	0.86	2.40	0.57	0.20	1.57	2.60	2.14	80%	57%	40%	29%	40%	14%	2.37	34%	27%	1.34	💪 GÜÇLÜ FAVORİ
+İspanya Segunda	Sat 21 Nov	23:00	Tenerife	Mallorca	1.71	1.17	1.29	0.50	0.71	0.67	2.00	1.17	71%	50%	14%	0	14%	0	1.59	7%	7%	0.54	🛡️ ALT EĞİLİMLİ
+İspanya Segunda	Sun 22 Nov	16:00	Cordoba	Real Oviedo	2.00	1.86	1.83	1.71	1.33	1.57	3.17	3.29	100%	86%	67%	86%	33%	43%	3.23	76%	38%	0.14	🔥 2.5 ÜST ADAYI
+İspanya Segunda	Sun 22 Nov	18:15	Sporting Gijon	Las Palmas	1.43	1.29	1.00	1.57	1.14	2.00	2.14	3.57	57%	71%	43%	57%	14%	57%	2.86	50%	36%	0.14	📊 STANDART
+İspanya Segunda	Sun 22 Nov	20:30	Girona	SD Eibar	1.75	2.00	2.00	1.83	0.88	1.17	2.88	3.00	75%	83%	38%	67%	25%	50%	2.94	52%	38%	-0.25	📊 STANDART
+İspanya Segunda	Sun 22 Nov	20:30	Celta Fortuna	Real Valladolid	1.29	0.86	1.86	1.00	1.86	1.43	3.71	2.43	100%	86%	71%	43%	57%	14%	3.07	57%	36%	0.43	📊 STANDART
+İspanya Segunda	Sun 22 Nov	23:00	Burgos	Albacete	2.13	0.57	1.63	0.86	1.00	2.14	2.63	3.00	63%	100%	50%	57%	38%	29%	2.82	54%	34%	1.56	💪 GÜÇLÜ FAVORİ
+Hollanda Eredivisie	Sat 21 Nov	18:30	NEC	PSV	0.67	2.00	1.50	3.17	2.00	1.67	3.50	4.83	100%	100%	83%	100%	67%	67%	4.17	92%	67%	-1.33	🚀 GOL BOMBASI
+Hollanda Eredivisie	Sat 21 Nov	20:45	Feyenoord	Excelsior	1.80	1.33	2.40	1.83	1.00	1.50	3.40	3.33	100%	83%	60%	83%	60%	67%	3.37	72%	64%	0.47	🔥 2.5 ÜST ADAYI
+Hollanda Eredivisie	Sat 21 Nov	20:45	FC Utrecht	Cambuur	0.83	1.60	1.83	2.20	3.00	1.40	4.83	3.60	100%	80%	83%	60%	83%	60%	4.22	72%	72%	-0.77	🔥 2.5 ÜST ADAYI
+Hollanda Eredivisie	Sat 21 Nov	23:00	Telstar	PEC Zwolle	0.83	1.00	2.00	1.17	2.83	1.67	4.83	2.83	100%	100%	100%	50%	100%	33%	3.83	75%	66%	-0.17	🚀 GOL BOMBASI
+Hollanda Eredivisie	Sat 21 Nov	23:00	FC Groningen	Heerenveen	1.17	1.60	2.17	2.20	2.33	1.60	4.50	3.80	100%	100%	100%	80%	67%	80%	4.15	90%	74%	-0.43	🚀 GOL BOMBASI
+Hollanda Eredivisie	Sun 22 Nov	14:15	FC Twente	Willem II	2.17	0.17	2.00	1.00	1.17	3.83	3.17	4.83	83%	100%	67%	83%	50%	83%	4.00	75%	66%	2.00	🚀 GOL BOMBASI
+Hollanda Eredivisie	Sun 22 Nov	16:30	Sparta	AZ	0.83	1.67	1.50	1.83	2.33	1.33	3.83	3.17	83%	83%	83%	50%	67%	50%	3.50	66%	58%	-0.84	📊 STANDART
+Hollanda Eredivisie	Sun 22 Nov	16:30	Ajax	ADO	1.50	0.33	2.00	0.83	1.50	2.00	3.50	2.83	83%	83%	67%	50%	67%	50%	3.17	58%	58%	1.17	📊 STANDART
+Almanya 2. Bundesliga	Sat 21 Nov	15:00	Nurnberg	Braunschweig	2.17	0.60	2.50	1.60	1.17	2.00	3.67	3.60	83%	80%	67%	60%	33%	60%	3.64	64%	46%	1.57	💪 GÜÇLÜ FAVORİ
+Hollanda Eredivisie	Fri 27 Nov	22:00	FC Groningen	Willem II	1.17	0.17	2.17	1.00	2.33	3.83	4.50	4.83	100%	100%	100%	83%	67%	83%	4.67	92%	75%	1.00	🚀 GOL BOMBASI
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	Vitesse	Jong AZ	1.33	1.14	1.33	2.86	1.67	2.57	3.00	5.43	100%	100%	67%	86%	33%	71%	4.22	76%	52%	0.19	🚀 GOL BOMBASI
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	TOP Oss	Roda JC	2.00	1.38	2.43	1.00	1.29	1.50	3.71	2.50	100%	63%	86%	38%	43%	25%	3.11	62%	34%	0.62	📊 STANDART
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	Jong FC Utrecht	FC Emmen	1.00	1.43	1.86	2.14	2.43	2.29	4.29	4.43	86%	100%	86%	71%	71%	57%	4.36	78%	64%	-0.43	🚀 GOL BOMBASI
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	Heracles Almelo	Jong PSV	3.00	0.86	3.29	1.29	0.71	2.00	4.00	3.29	100%	100%	71%	71%	57%	57%	3.65	71%	57%	2.14	🔥 2.5 ÜST ADAYI
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	Helmond Sport	FC Dordrecht	1.50	0.71	2.00	1.14	1.75	2.43	3.75	3.57	100%	86%	63%	71%	63%	43%	3.66	67%	53%	0.79	📊 STANDART
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	FC Volendam	Jong Ajax	2.57	1.14	3.29	1.71	1.00	2.14	4.29	3.86	100%	86%	71%	71%	43%	43%	4.08	71%	43%	1.43	🔥 2.5 ÜST ADAYI
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	FC Den Bosch	VVV-Venlo	1.63	2.14	1.88	2.57	1.63	1.57	3.50	4.14	100%	100%	63%	86%	38%	57%	3.82	74%	48%	-0.51	🔥 2.5 ÜST ADAYI
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	De Graafschap	MVV	1.00	1.43	1.29	1.57	2.14	2.29	3.43	3.86	86%	86%	71%	71%	29%	57%	3.65	71%	43%	-0.43	🔥 2.5 ÜST ADAYI
+Hollanda Eerste Divisie	Fri 20 Nov	22:00	Almere City	NAC Breda	2.14	1.88	2.29	1.75	0.86	1.25	3.14	3.00	57%	88%	57%	63%	43%	38%	3.07	60%	40%	0.26	📊 STANDART
+Hollanda Eerste Divisie	Sat 21 Nov	18:30	FC Eindhoven	RKC	0.88	1.00	1.38	0.86	2.00	1.29	3.38	2.14	88%	100%	88%	14%	50%	0	2.76	51%	25%	-0.12	📊 STANDART
+Hollanda Eerste Divisie	Mon 23 Nov	22:00	Jong PSV	Jong FC Utrecht	1.57	0.57	1.29	1.43	1.14	2.43	2.43	3.86	71%	100%	29%	86%	29%	29%	3.15	57%	29%	1.00	📊 STANDART
+Hollanda Eerste Divisie	Mon 23 Nov	22:00	Jong Ajax	Jong AZ	1.14	1.14	1.43	2.86	2.14	2.57	3.57	5.43	86%	100%	57%	86%	29%	71%	4.50	72%	50%	0	🔥 2.5 ÜST ADAYI
+Belçika Pro Lig	Fri 20 Nov	22:45	Cercle Brugge	Westerlo	0.80	1.20	1.20	1.80	2.00	2.20	3.20	4.00	80%	100%	80%	80%	20%	80%	3.60	80%	50%	-0.40	🚀 GOL BOMBASI
+İngiltere Championship	Sat 21 Nov	18:00	Middlesbrough	Bristol City	2.43	1.71	2.43	1.71	1.29	1.57	3.71	3.29	86%	86%	86%	71%	57%	57%	3.50	78%	57%	0.72	🔥 2.5 ÜST ADAYI
+Belçika Pro Lig	Sat 21 Nov	20:15	Genk	La Louviere	2.60	0	2.60	0.60	0.80	3.00	3.40	3.60	100%	100%	80%	60%	40%	40%	3.50	70%	40%	2.60	🔥 2.5 ÜST ADAYI
+Belçika Pro Lig	Sat 21 Nov	22:45	Mechelen	Club Brugge	1.40	2.40	1.60	2.60	2.20	1.00	3.80	3.60	60%	80%	60%	80%	60%	40%	3.70	70%	50%	-1.00	🔥 2.5 ÜST ADAYI
+Belçika Pro Lig	Sat 21 Nov	22:45	Zulte-Waregem	Antwerp	1.20	0.60	1.60	1.20	1.60	2.20	3.20	3.40	80%	80%	60%	80%	40%	40%	3.30	70%	40%	0.60	🔥 2.5 ÜST ADAYI
+Belçika Pro Lig	Sun 22 Nov	15:30	SK Beveren	Gent	1.80	2.00	1.60	1.60	1.00	0.80	2.60	2.40	80%	100%	60%	40%	20%	0	2.50	50%	10%	-0.20	📊 STANDART
+Belçika Pro Lig	Sun 22 Nov	18:00	KV Kortrijk	Union St. Gilloise	0.60	3.00	0.60	3.00	2.20	0.80	2.80	3.80	80%	100%	60%	80%	40%	40%	3.30	70%	40%	-2.40	🔥 2.5 ÜST ADAYI
+Belçika Pro Lig	Sun 22 Nov	20:30	Anderlecht	OH Leuven	2.60	0.80	2.00	0.80	0.40	1.80	2.40	2.60	60%	80%	60%	60%	20%	20%	2.50	60%	20%	1.80	💪 GÜÇLÜ FAVORİ
+Belçika Pro Lig	Sun 22 Nov	21:15	Lommel SK	Standard Liege	1.40	0.80	1.20	1.80	0.40	2.40	1.60	4.20	40%	100%	20%	100%	20%	40%	2.90	60%	30%	0.60	📊 STANDART
+Fransa Lig 1	Fri 20 Nov	22:45	Troyes	Le Havre	0.80	0.25	1.00	1.50	2.20	2.25	3.20	3.75	80%	75%	40%	50%	40%	50%	3.48	45%	45%	0.55	📊 STANDART
+Fransa Lig 1	Sat 21 Nov	19:15	Nice	Paris SG	2.20	2.33	2.00	2.50	1.00	1.17	3.00	3.67	80%	83%	60%	83%	20%	67%	3.34	72%	44%	-0.13	🔥 2.5 ÜST ADAYI
+Fransa Lig 1	Sat 21 Nov	22:45	Strasbourg	Brest	1.75	1.60	2.25	1.60	1.50	1.20	3.75	2.80	100%	100%	75%	60%	50%	20%	3.28	68%	35%	0.15	📊 STANDART
+Fransa Lig 1	Sat 21 Nov	22:45	Monaco	Auxerre	2.00	0.60	1.75	1.60	1.00	3.60	2.75	5.20	100%	100%	50%	100%	25%	100%	3.98	75%	62%	1.40	🚀 GOL BOMBASI
+Fransa Lig 1	Sat 21 Nov	22:45	Lille	Lyon	2.20	0.80	1.40	0.60	0.60	1.20	2.00	1.80	60%	80%	20%	20%	20%	0	1.90	20%	10%	1.40	💪 GÜÇLÜ FAVORİ
+Fransa Lig 1	Sat 21 Nov	22:45	Lens	Toulouse	1.80	1.20	2.00	1.80	1.40	1.60	3.40	3.40	80%	100%	80%	80%	20%	60%	3.40	80%	40%	0.60	🔥 2.5 ÜST ADAYI
+Fransa Lig 1	Sun 22 Nov	17:00	Paris FC	Angers	2.60	1.00	2.40	1.00	1.00	2.00	3.40	3.00	80%	75%	80%	50%	40%	50%	3.20	65%	45%	1.60	💪 GÜÇLÜ FAVORİ
+Fransa Lig 1	Sun 22 Nov	19:15	Lorient	Rennes	1.40	0.75	1.00	1.75	1.20	3.50	2.20	5.25	60%	100%	40%	100%	20%	75%	3.73	70%	48%	0.65	🔥 2.5 ÜST ADAYI
+Fransa Lig 1	Sun 22 Nov	22:45	Marseille	Le Mans	1.80	0.40	2.60	1.00	1.60	2.00	4.20	3.00	100%	100%	80%	40%	60%	40%	3.60	60%	50%	1.40	💪 GÜÇLÜ FAVORİ
+Polonya Ekstraklasa	Fri 20 Nov	20:00	Piast Gliwice	Korona Kielce	1.86	1.29	2.43	1.00	1.71	1.71	4.14	2.71	100%	71%	86%	43%	43%	14%	3.43	64%	28%	0.57	📊 STANDART
+Polonya Ekstraklasa	Fri 20 Nov	22:30	Pogon Szczecin	Slask Wroclaw	2.00	0.14	2.00	1.14	1.14	2.14	3.14	3.29	86%	100%	43%	86%	43%	29%	3.22	64%	36%	1.86	💪 GÜÇLÜ FAVORİ
+Polonya Ekstraklasa	Sat 21 Nov	16:45	Cracovia Krakow	Jagiellonia	1.43	1.50	1.43	1.83	1.43	1.50	2.86	3.33	86%	83%	57%	67%	29%	33%	3.10	62%	31%	-0.07	📊 STANDART
+Polonya Ekstraklasa	Sat 21 Nov	19:30	Zaglebie Lubin	Gornik Zabrze	2.29	2.43	1.14	1.71	0.57	0.57	1.71	2.29	57%	71%	29%	43%	0	29%	2.00	36%	14%	-0.14	🛡️ ALT EĞİLİMLİ
+Polonya Ekstraklasa	Sat 21 Nov	22:15	Radomiak Radom	Wisla Krakow	1.43	0.43	1.43	1.14	1.57	2.00	3.00	3.14	86%	86%	71%	57%	43%	43%	3.07	64%	43%	1.00	📊 STANDART
+Polonya Ekstraklasa	Sun 22 Nov	14:15	Rakow Czestochowa	Widzew Lodz	0.86	1.00	1.71	1.50	2.57	1.50	4.29	3.00	100%	83%	100%	50%	57%	33%	3.65	75%	45%	-0.14	🚀 GOL BOMBASI
+Belçika Pro Lig	Sat 21 Nov	18:00	Sporting Charleroi	Sint-Truiden	2.40	0.80	3.00	2.40	1.60	2.60	4.60	5.00	100%	100%	80%	80%	80%	80%	4.80	80%	80%	1.60	🚀 GOL BOMBASI
+Polonya Ekstraklasa	Sun 22 Nov	19:30	Wisla Plock	Legia Warszawa	1.60	1.86	1.20	1.43	1.00	0.86	2.20	2.29	60%	71%	40%	29%	40%	29%	2.25	34%	34%	-0.26	🛡️ ALT EĞİLİMLİ
+Portekiz Lig	Fri 27 Nov	23:15	Maritimo	Nacional	0.80	0.20	0.80	0.80	1.80	1.80	2.60	2.60	80%	60%	60%	40%	20%	40%	2.60	50%	30%	0.60	📊 STANDART
+Portekiz Lig	Sat 28 Nov	18:30	Moreirense	Santa Clara	1.40	2.60	1.40	1.40	1.80	0.40	3.20	1.80	80%	60%	80%	20%	60%	0	2.50	50%	30%	-1.20	📊 STANDART
+Portekiz Lig	Sat 28 Nov	18:30	Arouca	Rio Ave	2.40	0.60	1.80	0.60	0.60	1.60	2.40	2.20	60%	60%	60%	40%	20%	20%	2.30	50%	20%	1.80	💪 GÜÇLÜ FAVORİ
+Portekiz Lig	Sat 28 Nov	21:00	Academico Viseu	Alverca	1.80	1.20	1.20	1.60	1.40	1.60	2.60	3.20	80%	80%	80%	60%	0	60%	2.90	70%	30%	0.60	🔥 2.5 ÜST ADAYI
+Portekiz Lig	Sat 28 Nov	23:30	Vitoria Guimaraes	Estrela Amadora	1.33	1.00	1.33	1.80	0.67	2.00	2.00	3.80	50%	80%	33%	80%	17%	60%	2.90	56%	38%	0.33	📊 STANDART
+Portekiz Lig	Sun 29 Nov	21:00	Gil Vicente	Estoril	1.33	0	0.67	0.40	0.50	2.20	1.17	2.60	33%	80%	0	60%	0	20%	1.89	30%	10%	1.33	💪 GÜÇLÜ FAVORİ
+Portekiz Lig	Sun 29 Nov	23:30	Porto	Sporting CP	3.00	2.20	2.60	2.40	0.40	0.80	3.00	3.20	100%	100%	60%	60%	40%	60%	3.10	60%	50%	0.80	📊 STANDART
+Türkiye Süper Lig	Sat 21 Nov	13:30	Genclerbirligi	Gaziantep	1.33	1.20	1.83	1.20	1.17	1.60	3.00	2.80	83%	80%	67%	40%	33%	20%	2.90	54%	26%	0.13	📊 STANDART
+Türkiye Süper Lig	Sat 21 Nov	16:00	Galatasaray	Samsunspor	2.67	0.60	2.50	1.00	1.50	2.20	4.00	3.20	83%	60%	83%	40%	67%	40%	3.60	62%	54%	2.07	💪 GÜÇLÜ FAVORİ
+Türkiye Süper Lig	Sat 21 Nov	16:00	Amedspor	Rizespor	3.00	1.83	3.17	1.33	0.67	0.83	3.83	2.17	83%	67%	83%	50%	50%	17%	3.00	66%	34%	1.17	📊 STANDART
+Türkiye Süper Lig	Sat 21 Nov	19:00	Kocaelispor	Fenerbahce	2.00	1.67	1.20	2.00	0.40	0.67	1.60	2.67	60%	83%	20%	67%	0	17%	2.14	44%	8%	0.33	🛡️ ALT EĞİLİMLİ
+Türkiye Süper Lig	Sun 22 Nov	13:30	Erzurumspor	Goztepe	1.80	1.83	1.00	2.50	1.40	1.67	2.40	4.17	60%	100%	40%	100%	40%	67%	3.29	70%	54%	-0.03	🔥 2.5 ÜST ADAYI
+Türkiye Süper Lig	Sun 22 Nov	16:00	Konyaspor	Besiktas	1.17	0.80	0.67	1.20	1.17	1.80	1.83	3.00	50%	80%	33%	60%	17%	40%	2.42	46%	28%	0.37	📊 STANDART
+Türkiye Süper Lig	Sun 22 Nov	16:00	Kasimpasa	Alanyaspor	1.40	1.17	1.80	0.83	1.20	2.00	3.00	2.83	80%	83%	60%	67%	60%	17%	2.92	64%	38%	0.23	📊 STANDART
+Türkiye Süper Lig	Sun 22 Nov	19:00	Trabzonspor	Eyupspor	3.00	0	3.00	0.20	0.20	3.80	3.20	4.00	100%	80%	60%	60%	40%	40%	3.60	60%	40%	3.00	💪 GÜÇLÜ FAVORİ
+Türkiye Süper Lig	Mon 23 Nov	20:00	Basaksehir	Corum	2.17	1.67	2.67	2.50	1.17	2.00	3.83	4.50	100%	100%	67%	83%	50%	67%	4.17	75%	58%	0.50	🚀 GOL BOMBASI`;
+
+        function fmtPct(v) {
+            let s = String(v ?? "0%").trim();
+            if (!s.includes('%') && !isNaN(s) && s !== "") {
+                let n = Number(s);
+                s = (n <= 1 && n > 0 ? Math.round(n * 100) : Math.round(n)) + '%';
+            }
+            return s || "0%";
+        }
+
+        // 24 Sütunlu Yeni Excel Satırını Otomatik Skor/Tahmin/Kategoriye Çeviren Motor
+        function buildFrom24ColRow(r, idx) {
+            const lg = String(r[0] || "").trim();
+            const d  = String(r[1] || "").trim();
+            const t  = String(r[2] || "").trim();
+            const h  = String(r[3] || "").trim();
+            const a  = String(r[4] || "").trim();
+            const hPPG = parseFloat(r[5]) || 0;
+            const aPPG = parseFloat(r[6]) || 0;
+            const hF = parseFloat(r[7]) || 0;
+            const aF = parseFloat(r[8]) || 0;
+            const hA = parseFloat(r[9]) || 0;
+            const aA = parseFloat(r[10]) || 0;
+            const hT = parseFloat(r[11]) || (hF + hA);
+            const aT = parseFloat(r[12]) || (aF + aA);
+            const h2 = fmtPct(r[15]);
+            const a2 = fmtPct(r[16]);
+            const xTG = parseFloat(r[19]) || ((hT + aT) / 2);
+            const avg25 = parseFloat(String(r[20]).replace('%','')) || 50;
+            const avg35 = parseFloat(String(r[21]).replace('%','')) || 30;
+            const ppgDiff = parseFloat(r[22]) || (hPPG - aPPG);
+            const rawSig = String(r[23] || "📊 STANDART").trim();
+
+            // Beklenen Ev ve Deplasman Golü
+            const expH = (hF + aA) / 2;
+            const expA = (aF + hA) / 2;
+            let sH = Math.round(expH);
+            let sA = Math.round(expA);
+            if (xTG >= 3.30 && (sH + sA) < 3) {
+                if (expH >= expA) sH = Math.max(2, sH); else sA = Math.max(2, sA);
+                if (sH + sA < 3) { if (expH >= expA) sA = Math.max(1, sA); else sH = Math.max(1, sH); }
+            }
+            const sc = `${sH}-${sA}`;
+
+            // Bahis Önerisi
+            let bt = "KG VAR";
+            const kgStrong = (expH >= 1.05 && expA >= 1.00);
+            if (xTG >= 3.70 || avg35 >= 58) {
+                bt = kgStrong ? "3.5 ÜST / KG VAR" : "3.5 ÜST / KG YOK";
+            } else if (xTG >= 3.00 || avg25 >= 64) {
+                bt = kgStrong ? "2.5 ÜST / KG VAR" : "2.5 ÜST / KG YOK";
+            } else if (xTG <= 2.35 || avg25 <= 38 || rawSig.includes("ALT")) {
+                bt = "2.5 ALT";
+            } else {
+                bt = kgStrong ? "KG VAR" : "2.5 ALT";
+            }
+
+            // Durum & Sistem Sinyali & Yıldız
+            let st = "";
+            let sy = rawSig;
+            if (Math.abs(ppgDiff) <= 0.25 && xTG >= 2.40 && xTG <= 3.15 && sH === sA) {
+                st = "BERABERLİK";
+            }
+            // Reversal Adayı: Bir takım PPG/favori iken savunma zaafı yüksek ve iki taraf da golcü
+            if (!rawSig.includes("BOMB") && expH >= 1.25 && expA >= 1.25 && (hA >= 1.50 || aA >= 1.50) && xTG >= 3.25) {
+                sy = "🔥 REVERSAL (1/2 - 2/1)";
+            } else if (rawSig.includes("STANDART") && Math.abs(ppgDiff) <= 0.45 && xTG >= 2.85) {
+                sy = "⚖️ DENGELİ DÜELLO";
+            }
+
+            if (rawSig.includes("FAVORİ")) {
+                st = ppgDiff > 0 ? "EV FAVORİ" : "DEP FAVORİ";
+            }
+
+            let sr = "⭐⭐⭐⭐";
+            if (xTG >= 3.65 || avg25 >= 75 || Math.abs(ppgDiff) >= 1.80) {
+                sr = "⭐⭐⭐⭐⭐";
+            } else if (xTG < 2.60 && Math.abs(ppgDiff) < 0.70) {
+                sr = "⭐⭐⭐";
+            }
+
+            return {
+                id: 1000 + idx,
+                lg, d, t, h, a,
+                hF: hF.toFixed(2), hA: hA.toFixed(2),
+                aF: aF.toFixed(2), aA: aA.toFixed(2),
+                h2, a2,
+                hT: hT.toFixed(2), aT: aT.toFixed(2),
+                xtg: xTG,
+                sc, bt, st, sr, sy, fv: false
+            };
+        }
+
+        function parseEmbeddedTSV() {
+            return rawTSV.trim().split('\n').map((line, i) => buildFrom24ColRow(line.split('\t'), i));
+        }
+
+        let list = JSON.parse(localStorage.getItem('ult_v7_pro')) || parseEmbeddedTSV();
+        let curCat = 'all';
+
+        function save() {
+            localStorage.setItem('ult_v7_pro', JSON.stringify(list));
+            updateSelects();
+            render();
+        }
+
+        function readExcel(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                    let temp = [];
+                    wb.SheetNames.forEach(name => {
+                        const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: "" });
+                        rows.forEach((r, i) => {
+                            if (!r || r.length < 10) return;
+                            const c0 = String(r[0] || "").trim();
+                            const c1 = String(r[1] || "").trim();
+                            if (!c0 || c0.toLowerCase() === "lig" || c0.toLowerCase().includes("tarih") || c1.toLowerCase().includes("tarih")) return;
+
+                            // Yeni 24 sütunlu format mı yoksa eski 18 sütunlu format mı kontrol et
+                            if (r.length >= 20) {
+                                temp.push(buildFrom24ColRow(r, i));
+                            } else {
+                                const home = String(r[3] || "").trim();
+                                const away = String(r[4] || "").trim();
+                                if (!home && !away) return;
+                                temp.push({
+                                    id: Date.now() + i,
+                                    lg: String(r[2] || "Genel").trim(),
+                                    d: c0, t: c1, h: home, a: away,
+                                    hF: String(r[5]||"0").trim(), hA: String(r[6]||"0").trim(),
+                                    aF: String(r[7]||"0").trim(), aA: String(r[8]||"0").trim(),
+                                    h2: fmtPct(r[9]), a2: fmtPct(r[10]),
+                                    hT: String(r[11]||"0").trim(), aT: String(r[12]||"0").trim(),
+                                    xtg: ((parseFloat(r[11])||0) + (parseFloat(r[12])||0))/2,
+                                    sc: String(r[13]||"-").trim(), bt: String(r[14]||"KG VAR").trim(),
+                                    st: String(r[15]||"").trim(), sr: String(r[16]||"⭐⭐⭐⭐").trim(),
+                                    sy: String(r[17]||"STANDART").trim(), fv: false
+                                });
+                            }
+                        });
+                    });
+                    if (temp.length > 0) {
+                        list = temp;
+                        save();
+                        alert(temp.length + " adet maç Excel'den doğru formatla yüklendi!");
+                    } else {
+                        alert("Excel içinde uygun maç verisi bulunamadı.");
+                    }
+                } catch (err) {
+                    alert("Excel okuma hatası: " + err.message);
+                }
+                e.target.value = "";
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function updateSelects() {
+            const ls = document.getElementById('f-league');
+            const ds = document.getElementById('f-date');
+            const bs = document.getElementById('f-bet');
+            const curL = ls.value, curD = ds.value, curB = bs.value;
+
+            const leagues = [...new Set(list.map(x => x.lg).filter(Boolean))];
+            const dates = [...new Set(list.map(x => x.d).filter(Boolean))];
+            const bets = [...new Set(list.map(x => x.bt).filter(Boolean))];
+
+            ls.innerHTML = '<option value="">🏆 Tüm Ligler</option>' + leagues.map(x => `<option value="${x}">${x}</option>`).join('');
+            ds.innerHTML = '<option value="">📅 Tüm Tarihler</option>' + dates.map(x => `<option value="${x}">${x}</option>`).join('');
+            bs.innerHTML = '<option value="">🎯 Tüm Öneriler</option>' + bets.map(x => `<option value="${x}">${x}</option>`).join('');
+
+            ls.value = curL; ds.value = curD; bs.value = curB;
+        }
+
+        function setCat(c) {
+            curCat = c;
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('nav-' + c).classList.add('active');
+            render();
+        }
+
+        function toggleFav(id) {
+            const item = list.find(x => x.id == id);
+            if (item) { item.fv = !item.fv; save(); }
+        }
+
+        function delMatch(id) {
+            list = list.filter(x => x.id != id);
+            save();
+        }
+
+        function loadEmbeddedBulten() { list = parseEmbeddedTSV(); save(); }
+        function clearAll() { if(confirm("Tüm tablo silinsin mi?")) { list = []; save(); } }
+        function resetF() { 
+            document.getElementById('f-search').value=''; 
+            document.getElementById('f-league').value='';
+            document.getElementById('f-date').value=''; 
+            document.getElementById('f-bet').value=''; 
+            document.getElementById('f-sort-time').value=''; 
+            document.getElementById('f-sort-star').value=''; 
+            render(); 
+        }
+
+        function getBadgeClass(bt) {
+            if (bt.includes("3.5 ÜST / KG VAR")) return "badge-35-ust-var";
+            if (bt.includes("3.5 ÜST / KG YOK")) return "badge-35-ust-yok";
+            if (bt.includes("2.5 ÜST / KG VAR")) return "badge-25-ust-var";
+            if (bt.includes("2.5 ÜST / KG YOK")) return "badge-25-ust-yok";
+            if (bt.includes("KG VAR")) return "badge-kg-var";
+            if (bt.includes("2.5 ALT") || bt.includes("KG YOK")) return "badge-25-alt";
+            return "bg-slate-800 text-white font-bold";
+        }
+
+        function render() {
+            const is5Star = x => (x.sr.match(/⭐/g) || []).length >= 5;
+            document.getElementById('c-all').innerText = list.length;
+            document.getElementById('c-star5').innerText = list.filter(is5Star).length;
+            document.getElementById('c-bomb').innerText = list.filter(x => x.sy.includes('BOMB')).length;
+            document.getElementById('c-rev').innerText = list.filter(x => x.sy.includes('REVERSAL')).length;
+            document.getElementById('c-duel').innerText = list.filter(x => x.sy.includes('DÜELLO')).length;
+            document.getElementById('c-draw').innerText = list.filter(x => x.st.includes('BERABER')).length;
+            document.getElementById('c-fav').innerText = list.filter(x => x.fv).length;
+
+            document.getElementById('st-all').innerText = list.length;
+            document.getElementById('st-5s').innerText = list.filter(is5Star).length;
+            document.getElementById('st-bm').innerText = list.filter(x => x.sy.includes('BOMB')).length;
+            document.getElementById('st-rv').innerText = list.filter(x => x.sy.includes('REVERSAL')).length;
+
+            const avg = list.length ? (list.reduce((a, b) => a + ((parseFloat(b.hT)||0) + (parseFloat(b.aT)||0))/2, 0) / list.length).toFixed(2) : "0.00";
+            document.getElementById('st-avg').innerText = avg;
+
+            const q = document.getElementById('f-search').value.toLowerCase();
+            const fl = document.getElementById('f-league').value;
+            const fd = document.getElementById('f-date').value;
+            const fb = document.getElementById('f-bet').value;
+            const stTime = document.getElementById('f-sort-time').value;
+            const stStar = document.getElementById('f-sort-star').value;
+
+            let flt = list.filter(x => {
+                if (curCat === 'star5' && !is5Star(x)) return false;
+                if (curCat === 'bomb' && !x.sy.includes('BOMB')) return false;
+                if (curCat === 'rev' && !x.sy.includes('REVERSAL')) return false;
+                if (curCat === 'duel' && !x.sy.includes('DÜELLO')) return false;
+                if (curCat === 'draw' && !x.st.includes('BERABER')) return false;
+                if (curCat === 'fav' && !x.fv) return false;
+                if (q && !`${x.h} ${x.a} ${x.lg}`.toLowerCase().includes(q)) return false;
+                if (fl && x.lg !== fl) return false;
+                if (fd && x.d !== fd) return false;
+                if (fb && x.bt !== fb) return false;
+                return true;
+            });
+
+            if (stTime) {
+                flt.sort((a, b) => {
+                    const timeA = `${a.d} ${a.t}`;
+                    const timeB = `${b.d} ${b.t}`;
+                    return stTime === 'asc' ? timeA.localeCompare(timeB) : timeB.localeCompare(timeA);
+                });
+            }
+
+            if (stStar) {
+                flt.sort((a, b) => {
+                    if (stStar === 'xtg') return (b.xtg || 0) - (a.xtg || 0);
+                    const countA = (a.sr.match(/⭐/g) || []).length;
+                    const countB = (b.sr.match(/⭐/g) || []).length;
+                    return countB - countA;
+                });
+            }
+
+            document.getElementById('match-count').innerText = flt.length + " Maç Gösteriliyor";
+
+            document.getElementById('tbody').innerHTML = flt.map(x => `
+                <tr class="hover:bg-slate-800/80 transition-colors">
+                    <td class="p-3.5 text-center">
+                        <button onclick="toggleFav('${x.id}')" class="w-7 h-7 rounded-lg ${x.fv ? 'bg-emerald-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-300'} shadow">
+                            <i class="fa-solid ${x.fv ? 'fa-check' : 'fa-plus'}"></i>
+                        </button>
+                    </td>
+                    <td class="p-3.5">
+                        <div class="text-xs font-extrabold text-emerald-400">${x.lg || ''}</div>
+                        <div class="font-bold text-slate-100"><span class="text-white">${x.d}</span> <span class="text-slate-400 ml-1">${x.t}</span></div>
+                    </td>
+                    <td class="p-3.5 font-black text-white text-sm tracking-wide">${x.h} <span class="text-slate-500 font-normal">v</span> ${x.a}</td>
+                    <td class="p-3.5 text-center font-bold"><span class="text-emerald-400">${x.hF}</span> <span class="text-slate-500">/</span> <span class="text-rose-400">${x.hA}</span></td>
+                    <td class="p-3.5 text-center font-bold"><span class="text-emerald-400">${x.aF}</span> <span class="text-slate-500">/</span> <span class="text-rose-400">${x.aA}</span></td>
+                    <td class="p-3.5 text-center font-bold text-slate-200">${x.h2} <span class="text-slate-500">/</span> ${x.a2}</td>
+                    <td class="p-3.5 text-center font-black text-slate-100">${x.hT} <span class="text-slate-500">-</span> ${x.aT}</td>
+                    <td class="p-3.5 text-center"><span class="bg-slate-900 border border-slate-600 px-3 py-1 rounded-lg font-black text-white shadow-inner">${x.sc}</span></td>
+                    <td class="p-3.5"><span class="px-3 py-1.5 rounded-lg ${getBadgeClass(x.bt)} shadow-sm inline-block">${x.bt}</span></td>
+                    <td class="p-3.5 text-center">${x.st ? `<span class="bg-cyan-500/25 text-cyan-200 border border-cyan-500/40 px-2.5 py-1 rounded-md font-extrabold text-xs">${x.st}</span>` : '<span class="text-slate-600 font-bold">-</span>'}</td>
+                    <td class="p-3.5 text-center tracking-widest text-sm">${x.sr}</td>
+                    <td class="p-3.5 font-extrabold ${x.sy.includes('BOMB') ? 'text-rose-400' : x.sy.includes('REV') ? 'text-orange-400' : x.sy.includes('DÜELLO') ? 'text-indigo-300' : x.sy.includes('ÜST') ? 'text-amber-300' : 'text-slate-200'}">${x.sy}</td>
+                    <td class="p-3.5 text-center"><button onclick="delMatch('${x.id}')" class="text-slate-500 hover:text-rose-500 font-bold text-sm"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>
+            `).join('');
+        }
+
+        window.onload = save;
+    </script>
+</body>
+</html>
