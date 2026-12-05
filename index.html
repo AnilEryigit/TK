@@ -208,7 +208,7 @@
 
             <!-- SUB 1: Canlı Sinyaller -->
             <div id="b365-panel-live" class="space-y-4">
-                <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs font-semibold">
+                <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 grid grid-cols-1 md:grid-cols-5 gap-2.5 text-xs font-semibold">
                     <input type="search" id="b365-search" oninput="renderBet365Live()" placeholder="🔍 Takım veya lig ara..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
                     <select id="b365-day" onchange="renderBet365Live()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
                         <option value="upcoming">Yaklaşan &amp; Canlı</option>
@@ -225,6 +225,11 @@
                         <option value="all">Açılış + Maç Öncesi</option>
                         <option value="moved">Kapanışta Orana Girenler ★</option>
                         <option value="close">Sadece Maç Öncesi</option>
+                    </select>
+                    <select id="b365-iddaa" onchange="renderBet365Live()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                        <option value="all">iddaa.com: Tümü</option>
+                        <option value="var">✅ Sadece iddaa.com'da Var</option>
+                        <option value="yok">❌ Sadece iddaa.com'da Yok</option>
                     </select>
                 </div>
                 <div id="b365-live-grid" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
@@ -771,6 +776,11 @@ Türkiye Süper Lig	Mon 23 Nov	20:00	Basaksehir	Corum	2.17	1.67	2.67	2.50	1.17	2
             const scoreBadge = m.score
                 ? `<span class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/40 text-emerald-300 font-mono font-bold">MS ${m.score} (İY ${m.ht_score || '?'}) ${m.ht_ft || ''}</span>`
                 : `<span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-200 font-mono">⏰ ${m.short_date || m.date || ''} ${m.time || ''}</span>`;
+            const iddaaTag = typeof m.iddaa_available === 'boolean'
+                ? (m.iddaa_available
+                    ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap">✅ iddaa.com: VAR${(sig.pick === '2/1' && m.iddaa_iyms?.['2/1']) ? ` (${bFmt(m.iddaa_iyms['2/1'])})` : ((sig.pick === '1/2' && m.iddaa_iyms?.['1/2']) ? ` (${bFmt(m.iddaa_iyms['1/2'])})` : '')}</span>`
+                    : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700 whitespace-nowrap">❌ iddaa.com: YOK</span>`)
+                : '';
             return `
                 <article class="bg-slate-900 border border-slate-800 hover:border-emerald-500/60 rounded-xl p-3.5 space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
@@ -778,7 +788,10 @@ Türkiye Süper Lig	Mon 23 Nov	20:00	Basaksehir	Corum	2.17	1.67	2.67	2.50	1.17	2
                             <div class="text-[11px] text-slate-400 font-semibold">${m.country ? m.country + ' • ' : ''}${m.league || ''}</div>
                             <div class="font-extrabold text-white text-sm mt-0.5">${m.home} — ${m.away}</div>
                         </div>
-                        <span class="px-2.5 py-1 rounded-lg font-mono font-black text-xs whitespace-nowrap ${pCls}">${sig.pick}</span>
+                        <div class="flex flex-col items-end gap-1">
+                            <span class="px-2.5 py-1 rounded-lg font-mono font-black text-xs whitespace-nowrap ${pCls}">${sig.pick}</span>
+                            ${iddaaTag}
+                        </div>
                     </div>
                     <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden text-xs font-mono">
                         <div class="grid grid-cols-4 text-center py-1 px-2 bg-slate-900/80 text-[11px] font-sans font-bold text-slate-400 border-b border-slate-800">
@@ -814,6 +827,7 @@ Türkiye Süper Lig	Mon 23 Nov	20:00	Basaksehir	Corum	2.17	1.67	2.67	2.50	1.17	2
             const dayF = document.getElementById('b365-day')?.value || 'upcoming';
             const pickF = document.getElementById('b365-pick')?.value || 'all';
             const phaseF = document.getElementById('b365-phase')?.value || 'all';
+            const iddaaF = document.getElementById('b365-iddaa')?.value || 'all';
 
             const evaluated = b365State.liveMatches
                 .map(m => ({ m, sig: evalB365FH(m.b365_fh, b365State.active) }))
@@ -835,6 +849,8 @@ Türkiye Süper Lig	Mon 23 Nov	20:00	Basaksehir	Corum	2.17	1.67	2.67	2.50	1.17	2
                 if (pickF === 'both' && sig.pick !== '1/2 & 2/1') return false;
                 if (phaseF === 'moved' && !sig.hits.some(h => h.moved_into)) return false;
                 if (phaseF === 'close' && !sig.hits.some(h => h.in_close)) return false;
+                if (iddaaF === 'var' && !m.iddaa_available) return false;
+                if (iddaaF === 'yok' && m.iddaa_available) return false;
                 if (q && !`${m.home} ${m.away} ${m.league} ${m.country}`.toLowerCase().includes(q)) return false;
                 return true;
             }).sort((a, b) => (b.sig.strength - a.sig.strength) || ((a.m.ts || 0) - (b.m.ts || 0)));

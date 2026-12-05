@@ -97,15 +97,67 @@ function extract1x2(oddsList, scope, homePid, awayPid) {
   return { open, close, bookmaker_id: chosen.bookmakerId };
 }
 
+const STOP_WORDS = new Set(["fc","fk","sk","sc","ac","cf","cd","ud","sd","rc","as","ss","us","bk","if","ik","sv","tsg","vfb","vfl","rb","club","kulubu","spor","de","la","el","al","united","utd","city","real","atletico","sporting","inter","athletic"]);
+
+function normTeam(s) {
+  return String(s || "")
+    .replace(/[çÇ]/g, "c").replace(/[ğĞ]/g, "g").replace(/[ıİ]/g, "i")
+    .replace(/[öÖ]/g, "o").replace(/[şŞ]/g, "s").replace(/[üÜ]/g, "u")
+    .toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function teamTokens(s) {
+  const all = normTeam(s).split(/\s+/).filter(t => t.length >= 2);
+  const filt = all.filter(t => !STOP_WORDS.has(t));
+  return filt.length ? filt : all;
+}
+
+function teamsMatch(a, b) {
+  const na = normTeam(a), nb = normTeam(b);
+  if (!na || !nb) return false;
+  if (na === nb || na.includes(nb) || nb.includes(na)) return true;
+  const ta = teamTokens(a), tb = teamTokens(b);
+  const tbSet = new Set(tb);
+  if (ta.some(x => tbSet.has(x))) return true;
+  return ta.some(x => x.length >= 4 && tb.some(y => y.length >= 4 && (y.startsWith(x.slice(0, 4)) || x.startsWith(y.slice(0, 4)))));
+}
+
+async function fetchIddaaEvents() {
+  try {
+    const r = await fetch("https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0", {
+      headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/json" },
+    });
+    if (!r.ok) return [];
+    const j = await r.json();
+    const out = [];
+    for (const ev of j?.data?.events || []) {
+      if (ev.sid !== 1) continue;
+      let iyms = null;
+      for (const m of ev.m || []) {
+        const omap = {};
+        for (const x of m.o || []) omap[x.n] = Number(x.odd);
+        if (omap["1/2"] && omap["2/1"]) iyms = { "2/1": omap["2/1"], "1/2": omap["1/2"] };
+      }
+      out.push({ id: ev.i, ts: Number(ev.d || 0), home: ev.hn || "", away: ev.an || "", iyms });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 export async function onRequestGet(context) {
   try {
     const url = new URL(context.request.url);
     const offset = parseInt(url.searchParams.get("offset") || "0", 10);
     const page = Math.max(0, parseInt(url.searchParams.get("page") || "0", 10));
-    const pageSize = 36; // Stay well within CF Workers 50-subrequest limit
+    const pageSize = 35; // Stay safely within CF Workers 50-subrequest limit
 
     const feedUrl = `https://local-global.flashscore.ninja/2/x/feed/f_1_${offset}_3_tr-tr_4`;
-    const feedRes = await fetch(feedUrl, { headers: FS_HEADERS });
+    const [feedRes, iddaaEvents] = await Promise.all([
+      fetch(feedUrl, { headers: FS_HEADERS }),
+      fetchIddaaEvents(),
+    ]);
     if (!feedRes.ok) {
       return new Response(JSON.stringify({ ok: false, error: `Feed HTTP ${feedRes.status}` }), {
         status: 502,
@@ -128,7 +180,15 @@ export async function onRequestGet(context) {
           const fh = extract1x2(oddsList, "FIRST_HALF", m.home_pid, m.away_pid);
           if (!fh) return null;
           const ft = extract1x2(oddsList, "FULL_TIME", m.home_pid, m.away_pid);
-          return { ...m, b365_fh: fh, b365_ft: ft };
+          const iddaaHit = iddaaEvents.find(ev => (!m.ts || !ev.ts || Math.abs(m.ts - ev.ts) <= 7200) && teamsMatch(m.home, ev.home) && teamsMatch(m.away, ev.away));
+          return {
+            ...m,
+            b365_fh: fh,
+            b365_ft: ft,
+            iddaa_available: Boolean(iddaaHit),
+            iddaa_id: iddaaHit ? iddaaHit.id : null,
+            iddaa_iyms: iddaaHit ? iddaaHit.iyms : null,
+          };
         } catch {
           return null;
         }
