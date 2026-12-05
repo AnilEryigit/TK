@@ -2,13 +2,20 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Ultimate Analiz Pro v7</title>
+    <title>Ultimate Analiz Pro v8 — Canlı Bülten &amp; Bet365 1. Yarı</title>
+    <meta name="color-scheme" content="dark">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
+        :root { color-scheme: dark; }
         body { font-family: system-ui, sans-serif; background: #0b0f19; color: #ffffff; font-size: 14px; }
         .nav-btn.active { background: #10b981; color: #0b0f19; font-weight: 800; }
+        .b365-pill { border: 1px solid #334155; background: #0f172a; color: #94a3b8; font-family: ui-monospace, monospace; font-weight: 800; padding: 6px 12px; border-radius: 999px; cursor: pointer; transition: all .15s; }
+        .b365-pill.active { background: #027b5b; border-color: #10b981; color: #ffdf1b; box-shadow: 0 0 0 1px rgba(255,223,27,.35); }
+        .b365-hit { background: #027b5b; color: #ffdf1b; font-weight: 900; border-radius: 6px; padding: 2px 6px; box-shadow: 0 0 0 1px rgba(255,223,27,.45); }
+        .bar-open { display:inline-block; width:4px; height:12px; border-radius:2px; background:#3b82f6; }
+        .bar-close { display:inline-block; width:4px; height:12px; border-radius:2px; background:#f97316; }
         
         /* Astigmat ve Göz Dostu Yüksek Kontrastlı & Kalın Font Rozetler */
         .badge-35-ust-var { background-color: #143818 !important; color: #00FF66 !important; font-weight: 800; border: 1.5px solid #2ECC71; font-size: 13px; }
@@ -32,10 +39,13 @@
                 <i class="fa-solid fa-futbol text-emerald-400 text-3xl mr-3"></i>
                 <div>
                     <div class="font-extrabold text-white text-base leading-none">ULTIMATE</div>
-                    <div class="text-emerald-400 text-xs font-bold tracking-widest mt-0.5">ANALİZ PRO v7</div>
+                    <div class="text-emerald-400 text-xs font-bold tracking-widest mt-0.5">ANALİZ PRO v8</div>
                 </div>
             </div>
             <nav class="space-y-2 text-sm font-semibold">
+                <button onclick="openBet365Tab()" id="nav-bet365fh" class="nav-btn w-full flex justify-between items-center px-3.5 py-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 hover:bg-emerald-900/60 text-emerald-200">
+                    <span><i class="fa-solid fa-bolt text-yellow-300 w-6"></i> Bet365 1. Yarı (2/1)</span><span id="c-bet365fh" class="bg-emerald-600 px-2.5 py-0.5 rounded-full text-yellow-300 font-extrabold">0</span>
+                </button>
                 <button onclick="setCat('all')" id="nav-all" class="nav-btn active w-full flex justify-between items-center px-3.5 py-3 rounded-xl hover:bg-slate-800">
                     <span><i class="fa-solid fa-list w-6"></i> Tüm Bülten</span><span id="c-all" class="bg-slate-800 px-2.5 py-0.5 rounded-full text-slate-200 font-bold">0</span>
                 </button>
@@ -60,27 +70,32 @@
             </nav>
         </div>
         <div class="space-y-2.5 pt-4 border-t border-slate-800 text-sm font-semibold">
-            <button onclick="loadEmbeddedBulten()" class="w-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 py-2.5 rounded-xl text-emerald-300 font-extrabold">105 Maçlık Bülteni Yükle</button>
-            <button onclick="clearAll()" class="w-full bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white py-2.5 rounded-xl">Tabloyu Temizle</button>
+            <button onclick="loadLiveBulten(true)" class="w-full bg-emerald-500 hover:bg-emerald-600 py-2.5 rounded-xl text-slate-950 font-extrabold"><i class="fa-solid fa-rotate mr-1"></i> Canlı Bülteni Çek</button>
+            <button onclick="loadEmbeddedBulten()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 py-2 rounded-xl text-slate-300 text-xs font-bold">Eski 105 Maç Arşivi</button>
+            <button onclick="clearAll()" class="w-full bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white py-2 rounded-xl text-xs">Tabloyu Temizle</button>
         </div>
     </aside>
 
     <!-- Ana İçerik -->
     <main class="flex-1 flex flex-col h-screen overflow-y-auto bg-slate-950">
-        <header class="h-16 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-6 sticky top-0 z-10 shadow-md">
+        <header class="h-16 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-6 sticky top-0 z-10 shadow-md gap-3">
             <div class="flex items-center space-x-3">
                 <h1 id="page-title" class="font-extrabold text-white text-base">Tüm Analiz Bülteni</h1>
                 <span id="match-count" class="bg-emerald-500/15 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full">0 Maç</span>
+                <span id="live-bulten-badge" class="hidden md:inline-block bg-slate-800 text-slate-300 text-xs font-semibold px-2.5 py-1 rounded-full">Canlı Bağlantı</span>
             </div>
-            <div>
+            <div class="flex items-center gap-2">
+                <button onclick="loadLiveBulten(true)" id="btn-live-sync" class="bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+                    <i class="fa-solid fa-satellite-dish mr-1"></i> Canlı Veri Çek
+                </button>
                 <input type="file" id="excel-file" accept=".xlsx,.xls,.csv" class="hidden" onchange="readExcel(event)">
-                <button onclick="document.getElementById('excel-file').click()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 px-5 py-2 rounded-xl text-xs font-extrabold cursor-pointer shadow">
-                    <i class="fa-solid fa-file-excel mr-1.5 text-sm"></i> Yeni Excel Yükle (.xlsx)
+                <button onclick="document.getElementById('excel-file').click()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer shadow">
+                    <i class="fa-solid fa-file-excel mr-1.5 text-sm"></i> Excel Yükle
                 </button>
             </div>
         </header>
 
-        <div class="p-6 space-y-5 flex-1">
+        <div id="main-bulten-view" class="p-6 space-y-5 flex-1">
             <!-- Üst Kartlar -->
             <div class="grid grid-cols-5 gap-4 text-xs font-bold">
                 <div class="bg-slate-900 p-4 rounded-xl border border-slate-800"><span class="text-slate-400 tracking-wider">TOPLAM MAÇ</span><div id="st-all" class="text-2xl font-black text-white mt-1">0</div></div>
@@ -120,7 +135,7 @@
                             <th class="p-3.5 text-center">Ev GF/GA</th>
                             <th class="p-3.5 text-center">Dep GF/GA</th>
                             <th class="p-3.5 text-center">2.5+ (Ev/Dep)</th>
-                            <th class="p-3.5 text-center">TG (Ev/Dep)</th>
+                            <th class="p-3.5 text-center">TG / MS 1-2</th>
                             <th class="p-3.5 text-center">Skor</th>
                             <th class="p-3.5">Bahis Önerisi</th>
                             <th class="p-3.5 text-center">Durum</th>
@@ -131,6 +146,138 @@
                     </thead>
                     <tbody id="tbody" class="divide-y divide-slate-800/80"></tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- YENİ SEKME: BET365 1. YARI (2/1 & 1/2) RADAR & BACKTEST -->
+        <div id="bet365-fh-view" class="hidden p-6 space-y-5 flex-1">
+            <div class="bg-slate-900 border border-emerald-500/35 rounded-xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-extrabold tracking-wider text-emerald-400">BET365 1. YARI 1X2 SİHİRLİ ORANLAR (AÇILIŞ &amp; MAÇ ÖNCESİ)</div>
+                        <p class="text-xs text-slate-400 mt-0.5">Seçili oranlar Bet365 İlk Yarı 1 / X / 2 kolonlarında yakalandığında otomatik <strong>2/1</strong> veya <strong>1/2</strong> sinyali üretilir.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="toggleVipMode()" id="b365-vip-btn" class="px-3.5 py-2 rounded-lg text-xs font-extrabold border border-amber-400/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25">
+                            ⭐ VIP Yüksek İsabet Modu (%8.85–%14.29)
+                        </button>
+                        <button onclick="scanLiveBet365Edge()" id="b365-scan-btn" class="px-3.5 py-2 rounded-lg text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-yellow-300">
+                            <i class="fa-solid fa-bolt mr-1"></i> Canlı Bet365 İY Tara
+                        </button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div id="b365-pills" class="flex flex-wrap gap-2"></div>
+                    <form onsubmit="addCustomB365Odd(event)" class="flex gap-1.5">
+                        <input type="number" step="0.01" min="1.01" max="99" id="b365-custom-odd" placeholder="Özel oran (örn 7.00)" class="w-40 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">+ Ekle</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- KPI & Backtest Özeti -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs font-bold">
+                <div class="bg-slate-900 p-3.5 rounded-xl border-l-4 border-emerald-500 border border-slate-800">
+                    <span class="text-slate-400">CANLI / YAKLAŞAN SİNYAL</span>
+                    <div id="b365-kpi-sig" class="text-2xl font-black text-emerald-400 mt-1">0</div>
+                    <div id="b365-kpi-upd" class="text-slate-400 font-medium mt-0.5">Yükleniyor…</div>
+                </div>
+                <div class="bg-slate-900 p-3.5 rounded-xl border-l-4 border-amber-400 border border-slate-800">
+                    <span class="text-slate-400">İY ÇİFT EŞLEŞME (1.517 MAÇ)</span>
+                    <div class="text-2xl font-black text-amber-300 mt-1">%14.29</div>
+                    <div class="text-slate-400 font-medium mt-0.5">Normalin 2.3x üstü (7/49)</div>
+                </div>
+                <div class="bg-slate-900 p-3.5 rounded-xl border-l-4 border-cyan-400 border border-slate-800">
+                    <span class="text-slate-400">İY X SİHİRLİ (1.517 MAÇ)</span>
+                    <div class="text-2xl font-black text-cyan-300 mt-1">%11.76</div>
+                    <div class="text-slate-400 font-medium mt-0.5">Gelenlerin %100'ü 2/1 (6/51)</div>
+                </div>
+                <div class="bg-slate-900 p-3.5 rounded-xl border-l-4 border-rose-400 border border-slate-800">
+                    <span class="text-slate-400">147.955 MAÇ MS SÜPER KOMBO</span>
+                    <div class="text-2xl font-black text-rose-300 mt-1">%8.24</div>
+                    <div class="text-slate-400 font-medium mt-0.5">Ev 1.81–2.10 + X≥3.80 + 2.5Ü≤1.65</div>
+                </div>
+            </div>
+
+            <!-- Alt Sekmeler (Canlı Sinyaller / Altın Oran Rehberi & Backtest / Arşiv 50 Takla) -->
+            <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
+                <button onclick="setB365Sub('live')" id="b365-sub-live" class="px-4 py-2 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950">🎯 Canlı &amp; Yaklaşan Sinyaller</button>
+                <button onclick="setB365Sub('guide')" id="b365-sub-guide" class="px-4 py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 hover:bg-slate-700">💎 Önerilen Altın Oranlar &amp; Backtest</button>
+                <button onclick="setB365Sub('archive')" id="b365-sub-archive" class="px-4 py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 hover:bg-slate-700">✅ Arşivde Tutmuş 2/1 &amp; 1/2 Maçları</button>
+            </div>
+
+            <!-- SUB 1: Canlı Sinyaller -->
+            <div id="b365-panel-live" class="space-y-4">
+                <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs font-semibold">
+                    <input type="search" id="b365-search" oninput="renderBet365Live()" placeholder="🔍 Takım veya lig ara..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+                    <select id="b365-day" onchange="renderBet365Live()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                        <option value="upcoming">Yaklaşan &amp; Canlı</option>
+                        <option value="all">Tümü (Dün Dahil)</option>
+                        <option value="finished">Bitenler (Sonuç Kontrol)</option>
+                    </select>
+                    <select id="b365-pick" onchange="renderBet365Live()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                        <option value="all">Tüm Yönler (2/1 &amp; 1/2)</option>
+                        <option value="2/1">Sadece 2/1</option>
+                        <option value="1/2">Sadece 1/2</option>
+                        <option value="both">Çift Yön (1/2 &amp; 2/1)</option>
+                    </select>
+                    <select id="b365-phase" onchange="renderBet365Live()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                        <option value="all">Açılış + Maç Öncesi</option>
+                        <option value="moved">Kapanışta Orana Girenler ★</option>
+                        <option value="close">Sadece Maç Öncesi</option>
+                    </select>
+                </div>
+                <div id="b365-live-grid" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+            </div>
+
+            <!-- SUB 2: Önerilen Altın Oranlar & Backtest -->
+            <div id="b365-panel-guide" class="hidden space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                        <h3 class="font-extrabold text-emerald-400 text-sm">📊 Bet365 1. Yarı (1.517 Gerçek Maç Backtesti)</h3>
+                        <p class="text-xs text-slate-400">Genel 2/1+1/2 ortalaması <strong>%6.20</strong> (94/1.517). En yüksek çalışanlar:</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2">Kalıp / Oran</th><th>Maç</th><th>Takla %</th><th>2/1</th><th>1/2</th></tr></thead>
+                                <tbody class="divide-y divide-slate-800/70 font-mono">
+                                    <tr class="text-amber-300"><td>🔥 Çift Sihirli Oran (2+ eşleşme)</td><td>49</td><td><strong>%14.29</strong></td><td>5</td><td>2</td></tr>
+                                    <tr class="text-cyan-300"><td>🔥 İY X Kolonu Sihirli</td><td>51</td><td><strong>%11.76</strong></td><td>6</td><td>0</td></tr>
+                                    <tr class="text-emerald-300"><td>⭐ İY 9.00</td><td>30</td><td><strong>%10.00</strong></td><td>1</td><td>2</td></tr>
+                                    <tr class="text-emerald-300"><td>⭐ İY 3.10</td><td>192</td><td><strong>%8.85</strong></td><td>10</td><td>7</td></tr>
+                                    <tr class="text-emerald-300"><td>⭐ İY 6.50</td><td>76</td><td><strong>%7.89</strong></td><td>3</td><td>3</td></tr>
+                                    <tr class="text-emerald-300"><td>⭐ İY 5.50</td><td>141</td><td><strong>%7.09</strong></td><td>8</td><td>2</td></tr>
+                                    <tr class="text-slate-400"><td>⚠️ İY 4.00 (Ortalama altı)</td><td>268</td><td>%4.48</td><td>6</td><td>6</td></tr>
+                                    <tr class="text-slate-400"><td>⚠️ İY 4.75 (Ortalama altı)</td><td>120</td><td>%4.17</td><td>2</td><td>3</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                        <h3 class="font-extrabold text-amber-400 text-sm">💎 147.955 Maçlık Arşivden Önerilen Ek Altın Oranlar (MS)</h3>
+                        <p class="text-xs text-slate-400">Genel 2/1+1/2 ortalaması <strong>%4.55</strong> (6.727/147.955). Sizin 6 oranınız harici en yüksek getirenler:</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2">Önerilen MS Oran / Kombo</th><th>Maç</th><th>Takla %</th><th>Ağırlık</th></tr></thead>
+                                <tbody class="divide-y divide-slate-800/70 font-mono">
+                                    <tr class="text-amber-300"><td>Ev Fav 1.81–2.10 + X≥3.80 + 2.5Ü≤1.65</td><td>352</td><td><strong>%8.24</strong></td><td>2/1 &amp; 1/2</td></tr>
+                                    <tr class="text-amber-300"><td>Dep Fav 1.51–1.80 + X 3.40–3.79 + 2.5Ü≤1.85</td><td>271</td><td><strong>%7.75</strong></td><td>1/2 (%67)</td></tr>
+                                    <tr class="text-emerald-300"><td>MS 1 = 5.25</td><td>520</td><td><strong>%6.73</strong></td><td>1/2 ağırlıklı</td></tr>
+                                    <tr class="text-emerald-300"><td>MS X = 3.29</td><td>443</td><td><strong>%6.32</strong></td><td>2/1 ağırlıklı</td></tr>
+                                    <tr class="text-emerald-300"><td>MS 1 = 5.75</td><td>311</td><td><strong>%6.11</strong></td><td>1/2 ağırlıklı</td></tr>
+                                    <tr class="text-emerald-300"><td>MS 2 = 2.15 / 2.62</td><td>2.259</td><td><strong>%6.07</strong></td><td>2/1 &amp; 1/2</td></tr>
+                                    <tr class="text-cyan-300"><td>MS X = 4.10 / 4.50</td><td>3.160</td><td><strong>%5.45</strong></td><td>2/1 ağırlıklı</td></tr>
+                                    <tr class="text-cyan-300"><td>MS 1 = 1.73 (Yüksek hacim)</td><td>1.901</td><td><strong>%5.52</strong></td><td>2/1 (%76!)</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB 3: Arşivde Tutmuş 2/1 & 1/2 Maçları -->
+            <div id="b365-panel-archive" class="hidden space-y-3">
+                <div id="b365-archive-grid" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
             </div>
         </div>
     </main>
@@ -448,9 +595,309 @@ Türkiye Süper Lig	Mon 23 Nov	20:00	Basaksehir	Corum	2.17	1.67	2.67	2.50	1.17	2
 
         function setCat(c) {
             curCat = c;
+            document.getElementById('main-bulten-view').classList.remove('hidden');
+            document.getElementById('bet365-fh-view').classList.add('hidden');
+            document.getElementById('page-title').innerText = 'Tüm Analiz Bülteni';
             document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('nav-' + c).classList.add('active');
+            const btn = document.getElementById('nav-' + c);
+            if (btn) btn.classList.add('active');
             render();
+        }
+
+        function openBet365Tab() {
+            document.getElementById('main-bulten-view').classList.add('hidden');
+            document.getElementById('bet365-fh-view').classList.remove('hidden');
+            document.getElementById('page-title').innerText = 'Bet365 1. Yarı Takla Radar (2/1 & 1/2)';
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('nav-bet365fh').classList.add('active');
+            renderBet365Pills();
+            renderBet365Live();
+            renderBet365Archive();
+        }
+
+        // === CANLI BÜLTEN ÇEKİCİ (ESKİ VERİ SORUNU ÇÖZÜMÜ) ===
+        async function loadLiveBulten(forceAlert = false) {
+            const badge = document.getElementById('live-bulten-badge');
+            const btn = document.getElementById('btn-live-sync');
+            if (badge) badge.textContent = 'Canlı veri çekiliyor…';
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/live-bulten');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                if (data.ok && Array.isArray(data.matches) && data.matches.length > 0) {
+                    list = data.matches;
+                    save();
+                    if (badge) badge.textContent = `Canlı • ${data.updated_at}`;
+                    if (forceAlert) alert(`Canlı bülten güncellendi: ${data.matches.length} yaklaşan maç yüklendi!`);
+                } else {
+                    throw new Error(data.error || 'Boş veri');
+                }
+            } catch (err) {
+                if (badge) badge.textContent = 'Yerel Arşiv';
+                if (forceAlert) alert('Canlı bülten servisine ulaşılamadı: ' + err.message);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        // === BET365 1. YARI RADAR MODÜLÜ ===
+        const B365_DEFAULT = [3.10, 4.00, 4.75, 5.50, 6.50, 9.00];
+        const B365_VIP_ODDS = new Set(['3.10', '5.50', '6.50', '9.00']);
+        const b365State = {
+            odds: [...B365_DEFAULT],
+            active: new Set(B365_DEFAULT.map(v => v.toFixed(2))),
+            vipOnly: false,
+            liveMatches: [],
+            updatedAt: '—',
+            archiveReversals: [],
+        };
+
+        const bFmt = v => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(2));
+
+        function evalB365FH(fh, activeSet) {
+            if (!fh || !fh.open || !fh.close) return { has_signal: false, hits: [], pick: null, strength: 0, summary: '' };
+            const cols = ['1', 'X', '2'];
+            const hits = [];
+            for (let i = 0; i < 3; i++) {
+                const ov = Number(fh.open[i]), cv = Number(fh.close[i]);
+                const inO = activeSet.has(ov.toFixed(2));
+                const inC = activeSet.has(cv.toFixed(2));
+                if (inO || inC) {
+                    hits.push({
+                        col: cols[i],
+                        odd: inC ? cv : ov,
+                        in_open: inO,
+                        in_close: inC,
+                        moved_into: inC && !inO,
+                        phase: inO && inC ? 'Açılış & Maç Öncesi' : (inC ? 'Maç Öncesi' : 'Açılış'),
+                    });
+                }
+            }
+            if (!hits.length) return { has_signal: false, hits: [], pick: null, strength: 0, summary: '' };
+            const hitCols = new Set(hits.map(h => h.col));
+            const homeFav = Number(fh.close[0]) < Number(fh.close[2]);
+            const awayFav = Number(fh.close[2]) < Number(fh.close[0]);
+            let pick = '1/2 & 2/1';
+            if (hitCols.has('2') && !hitCols.has('1')) pick = '2/1';
+            else if (hitCols.has('1') && !hitCols.has('2')) pick = '1/2';
+            else if (hitCols.has('1') && hitCols.has('2')) pick = '1/2 & 2/1';
+            else if (homeFav) pick = '2/1';
+            else if (awayFav) pick = '1/2';
+            let strength = 65;
+            if (hits.some(h => h.in_close)) strength += 12;
+            if (hits.some(h => h.moved_into)) strength += 10;
+            if (hits.length >= 2) strength += 10;
+            if (hitCols.has('X')) strength += 6;
+            strength = Math.min(99, strength);
+            return {
+                has_signal: true,
+                hits,
+                pick,
+                strength,
+                isVip: hits.length >= 2 || hitCols.has('X') || hits.some(h => B365_VIP_ODDS.has(Number(h.odd).toFixed(2))),
+                summary: hits.map(h => `İY ${h.col}: ${bFmt(h.odd)} (${h.phase})`).join(' • '),
+            };
+        }
+
+        function renderBet365Pills() {
+            const wrap = document.getElementById('b365-pills');
+            if (!wrap) return;
+            wrap.innerHTML = b365State.odds.map(v => {
+                const k = v.toFixed(2);
+                const on = b365State.active.has(k);
+                return `<button type="button" onclick="toggleB365Odd('${k}')" class="b365-pill ${on ? 'active' : ''}">${k}</button>`;
+            }).join('');
+        }
+
+        function toggleB365Odd(k) {
+            if (b365State.active.has(k)) {
+                if (b365State.active.size > 1) b365State.active.delete(k);
+            } else {
+                b365State.active.add(k);
+            }
+            renderBet365Pills();
+            renderBet365Live();
+        }
+
+        function addCustomB365Odd(e) {
+            e.preventDefault();
+            const inp = document.getElementById('b365-custom-odd');
+            const v = Number(inp.value);
+            if (!Number.isNaN(v) && v > 1.0) {
+                const r = Number(v.toFixed(2));
+                if (!b365State.odds.some(x => x.toFixed(2) === r.toFixed(2))) {
+                    b365State.odds.push(r);
+                    b365State.odds.sort((a, b) => a - b);
+                }
+                b365State.active.add(r.toFixed(2));
+                inp.value = '';
+                renderBet365Pills();
+                renderBet365Live();
+            }
+        }
+
+        function toggleVipMode() {
+            b365State.vipOnly = !b365State.vipOnly;
+            const btn = document.getElementById('b365-vip-btn');
+            if (b365State.vipOnly) {
+                b365State.active = new Set(['3.10', '5.50', '6.50', '9.00']);
+                btn.className = 'px-3.5 py-2 rounded-lg text-xs font-extrabold bg-amber-400 text-slate-950';
+            } else {
+                b365State.active = new Set(B365_DEFAULT.map(v => v.toFixed(2)));
+                btn.className = 'px-3.5 py-2 rounded-lg text-xs font-extrabold border border-amber-400/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25';
+            }
+            renderBet365Pills();
+            renderBet365Live();
+        }
+
+        function setB365Sub(sub) {
+            ['live', 'guide', 'archive'].forEach(k => {
+                document.getElementById('b365-panel-' + k).classList.toggle('hidden', k !== sub);
+                document.getElementById('b365-sub-' + k).className = k === sub
+                    ? 'px-4 py-2 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950'
+                    : 'px-4 py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 hover:bg-slate-700';
+            });
+        }
+
+        function buildB365Card(m, sig) {
+            const o = m.b365_fh?.open || [], c = m.b365_fh?.close || [], ft = m.b365_ft?.close;
+            const hit = v => v != null && b365State.active.has(Number(v).toFixed(2)) ? 'b365-hit' : '';
+            const pCls = sig.pick === '2/1'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50'
+                : sig.pick === '1/2'
+                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
+                    : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/50';
+            const scoreBadge = m.score
+                ? `<span class="px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/40 text-emerald-300 font-mono font-bold">MS ${m.score} (İY ${m.ht_score || '?'}) ${m.ht_ft || ''}</span>`
+                : `<span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-200 font-mono">⏰ ${m.short_date || m.date || ''} ${m.time || ''}</span>`;
+            return `
+                <article class="bg-slate-900 border border-slate-800 hover:border-emerald-500/60 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] text-slate-400 font-semibold">${m.country ? m.country + ' • ' : ''}${m.league || ''}</div>
+                            <div class="font-extrabold text-white text-sm mt-0.5">${m.home} — ${m.away}</div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg font-mono font-black text-xs whitespace-nowrap ${pCls}">${sig.pick}</span>
+                    </div>
+                    <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden text-xs font-mono">
+                        <div class="grid grid-cols-4 text-center py-1 px-2 bg-slate-900/80 text-[11px] font-sans font-bold text-slate-400 border-b border-slate-800">
+                            <span class="text-left text-emerald-400">bet365 İY</span><span>1</span><span>X</span><span>2</span>
+                        </div>
+                        <div class="grid grid-cols-4 text-center items-center py-1.5 px-2 border-b border-slate-800/60">
+                            <span class="text-left font-sans text-[11px] text-slate-400 flex items-center gap-1.5"><i class="bar-open"></i>Açılış</span>
+                            <span><span class="${hit(o[0])}">${bFmt(o[0])}</span></span>
+                            <span><span class="${hit(o[1])}">${bFmt(o[1])}</span></span>
+                            <span><span class="${hit(o[2])}">${bFmt(o[2])}</span></span>
+                        </div>
+                        <div class="grid grid-cols-4 text-center items-center py-1.5 px-2">
+                            <span class="text-left font-sans text-[11px] text-slate-400 flex items-center gap-1.5"><i class="bar-close"></i>Maç Önü</span>
+                            <span><span class="${hit(c[0])}">${bFmt(c[0])}</span></span>
+                            <span><span class="${hit(c[1])}">${bFmt(c[1])}</span></span>
+                            <span><span class="${hit(c[2])}">${bFmt(c[2])}</span></span>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                        ${scoreBadge}
+                        <span>${ft ? `MS: ${bFmt(ft[0])}/${bFmt(ft[1])}/${bFmt(ft[2])}` : ''}</span>
+                        <span class="font-mono font-bold text-emerald-400">Güç ${sig.strength}/99</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400">${sig.summary}</div>
+                </article>
+            `;
+        }
+
+        function renderBet365Live() {
+            const grid = document.getElementById('b365-live-grid');
+            if (!grid) return;
+            const q = (document.getElementById('b365-search')?.value || '').trim().toLowerCase();
+            const dayF = document.getElementById('b365-day')?.value || 'upcoming';
+            const pickF = document.getElementById('b365-pick')?.value || 'all';
+            const phaseF = document.getElementById('b365-phase')?.value || 'all';
+
+            const evaluated = b365State.liveMatches
+                .map(m => ({ m, sig: evalB365FH(m.b365_fh, b365State.active) }))
+                .filter(x => x.sig.has_signal);
+
+            const upCount = evaluated.filter(x => x.m.state === 'UPCOMING' || x.m.state === 'LIVE').length;
+            const badge = document.getElementById('c-bet365fh');
+            if (badge) badge.textContent = upCount;
+            const kpi = document.getElementById('b365-kpi-sig');
+            if (kpi) kpi.textContent = upCount;
+            const upd = document.getElementById('b365-kpi-upd');
+            if (upd) upd.textContent = `Son tarama: ${b365State.updatedAt} (${b365State.liveMatches.length} İY maçı)`;
+
+            const filtered = evaluated.filter(({ m, sig }) => {
+                if (dayF === 'upcoming' && !(m.state === 'UPCOMING' || m.state === 'LIVE')) return false;
+                if (dayF === 'finished' && m.state !== 'FINISHED') return false;
+                if (pickF === '2/1' && sig.pick !== '2/1') return false;
+                if (pickF === '1/2' && sig.pick !== '1/2') return false;
+                if (pickF === 'both' && sig.pick !== '1/2 & 2/1') return false;
+                if (phaseF === 'moved' && !sig.hits.some(h => h.moved_into)) return false;
+                if (phaseF === 'close' && !sig.hits.some(h => h.in_close)) return false;
+                if (q && !`${m.home} ${m.away} ${m.league} ${m.country}`.toLowerCase().includes(q)) return false;
+                return true;
+            }).sort((a, b) => (b.sig.strength - a.sig.strength) || ((a.m.ts || 0) - (b.m.ts || 0)));
+
+            grid.innerHTML = filtered.length
+                ? filtered.map(({ m, sig }) => buildB365Card(m, sig)).join('')
+                : '<div class="col-span-full text-center py-10 text-slate-400">Seçili filtrelere uyan Bet365 1. Yarı sinyali bulunamadı. "Canlı Bet365 İY Tara" butonuna basabilir veya filtreleri genişletebilirsiniz.</div>';
+        }
+
+        function renderBet365Archive() {
+            const grid = document.getElementById('b365-archive-grid');
+            if (!grid) return;
+            grid.innerHTML = b365State.archiveReversals.length
+                ? b365State.archiveReversals.map(m => buildB365Card(m, evalB365FH(m.b365_fh, new Set(B365_DEFAULT.map(v => v.toFixed(2)))))).join('')
+                : '<div class="col-span-full text-center py-10 text-slate-400">Arşiv verisi yükleniyor…</div>';
+        }
+
+        async function initBet365Data() {
+            try {
+                const [liveRes, histRes] = await Promise.all([
+                    fetch('/data/live_bet365_fh.json').catch(() => null),
+                    fetch('/data/historical_backtest.json').catch(() => null),
+                ]);
+                if (liveRes && liveRes.ok) {
+                    const liveJson = await liveRes.json();
+                    b365State.liveMatches = liveJson.matches || [];
+                    b365State.updatedAt = liveJson.updated_at || '—';
+                }
+                if (histRes && histRes.ok) {
+                    const histJson = await histRes.json();
+                    b365State.archiveReversals = histJson.verified_magic_reversals || [];
+                }
+                renderBet365Pills();
+                renderBet365Live();
+                renderBet365Archive();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function scanLiveBet365Edge() {
+            const btn = document.getElementById('b365-scan-btn');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Taranıyor…'; }
+            try {
+                const byId = new Map(b365State.liveMatches.map(m => [m.fs_id, m]));
+                let lastUpd = b365State.updatedAt;
+                for (const [offset, page] of [[0, 0], [0, 1], [1, 0]]) {
+                    const r = await fetch(`/api/bet365-fh?offset=${offset}&page=${page}`);
+                    if (!r.ok) continue;
+                    const d = await r.json();
+                    if (d.ok && Array.isArray(d.matches)) {
+                        for (const m of d.matches) byId.set(m.fs_id, m);
+                        if (d.updated_at) lastUpd = d.updated_at;
+                    }
+                }
+                b365State.liveMatches = Array.from(byId.values());
+                b365State.updatedAt = lastUpd;
+                renderBet365Live();
+            } catch (err) {
+                alert('Canlı Bet365 tarama hatası: ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-bolt mr-1"></i> Canlı Bet365 İY Tara'; }
+            }
         }
 
         function toggleFav(id) {
@@ -569,7 +1016,11 @@ Türkiye Süper Lig	Mon 23 Nov	20:00	Basaksehir	Corum	2.17	1.67	2.67	2.50	1.17	2
             `).join('');
         }
 
-        window.onload = save;
+        window.onload = function() {
+            save();
+            initBet365Data();
+            loadLiveBulten(false);
+        };
     </script>
 </body>
 </html>
