@@ -1,0 +1,38 @@
+name: 24/7 Bet365 1st-Half Cloud Sync
+
+on:
+  schedule:
+    # Runs every 2 hours (24/7 in the cloud, even when user's PC is off)
+    - cron: '15 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-bet365-fh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout TK repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Scan Bet365 1st-Half Odds + Persist Earliest Opening Memory
+        run: python3 tools/sync_bet365_fh.py
+
+      - name: Commit & push updated live snapshot and opening memory
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/live_bet365_fh.json data/odds_history_memory.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(cloud-sync): auto-refresh Bet365 1st-half & opening memory"
+            git pull --rebase --autostash origin main
+            git push origin main
+          else
+            echo "No changes to Bet365 1st-half data"
+          fi
