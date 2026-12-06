@@ -679,6 +679,21 @@ Türkiye Süper Lig	Mon 23 Nov	20:00	Basaksehir	Corum	2.17	1.67	2.67	2.50	1.17	2
                     });
                 }
             }
+            const hitColsSet = new Set(hits.map(h => h.col));
+            for (const ec of fh.early_consensus || []) {
+                const ev = Number(ec.odd);
+                if (activeSet.has(ev.toFixed(2)) && !hitColsSet.has(ec.col)) {
+                    hits.push({
+                        col: ec.col,
+                        odd: ev,
+                        in_open: true,
+                        in_close: false,
+                        moved_into: false,
+                        early_consensus: true,
+                        phase: `Erken Açılış (${ec.bm_count} UK büro)`,
+                    });
+                }
+            }
             if (!hits.length) return { has_signal: false, hits: [], pick: null, strength: 0, summary: '' };
             const hitCols = new Set(hits.map(h => h.col));
             const homeFav = Number(fh.close[0]) < Number(fh.close[2]);
