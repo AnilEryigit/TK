@@ -1,16 +1,16 @@
-"""Standalone 24/7 Cloud Bet365 1st-Half (İlk Yarı) Scanner with Persistent Opening Memory.
+"""Standalone 24/7 Cloud Bet365 1st-Half Scanner powered by live.nowgoal.life (Bet365 cid=8).
 
-Runs on GitHub Actions every 2 hours (even when the user's PC is off), scans
-Today (0), Tomorrow (+1), +2 Days (+2), and Yesterday (-1), persists every
-match's earliest seen Bet365 1st-half opening & intermediate ticks in
-data/odds_history_memory.json, tags iddaa.com VAR/YOK availability, and writes
-data/live_bet365_fh.json for Cloudflare Pages (www.tkanlysis.gleeze.com).
+Runs on GitHub Actions every 2 hours (even when PC is off), fetches today's live/upcoming
+matches + yesterday's finished matches from live.nowgoal.life, pulls exact AiScore-identical
+Bet365 1st-Half (h=1) & Full-Time (h=0) Initial & Live 1X2 odds, tags iddaa.com VAR/YOK,
+persists odds history memory, and updates data/live_bet365_fh.json for www.tkanlysis.gleeze.com.
 """
 
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import http.cookiejar
 import json
 from pathlib import Path
 import re
@@ -28,24 +28,16 @@ ODDS_MEMORY_PATH = DATA_DIR / "odds_history_memory.json"
 MAGIC_ODDS = [3.10, 4.00, 4.75, 5.50, 6.50, 9.00]
 MAGIC_SET = {round(x, 2) for x in MAGIC_ODDS}
 
+NOWGOAL_BASE = "https://live.nowgoal.life"
+CHROME_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+
 IDDAA_EVENTS_URL = "https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0"
 _TR_TRANS = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 _STOP_WORDS = {
     "fc", "fk", "sk", "sc", "ac", "cf", "cd", "ud", "sd", "rc", "as", "ss", "us",
     "bk", "if", "ik", "sv", "tsg", "vfb", "vfl", "rb", "club", "kulubu", "spor",
     "de", "la", "el", "al", "united", "utd", "city", "real", "atletico", "sporting",
-    "inter", "athletic",
-}
-
-FS_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-    "X-Fsign": "SW9D1eZo",
-}
-
-GQL_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-    "Origin": "https://www.flashscore.com",
-    "Referer": "https://www.flashscore.com/",
+    "inter", "athletic", "afc", "youth",
 }
 
 
@@ -88,7 +80,7 @@ def _teams_match(a: str, b: str) -> bool:
 
 def fetch_iddaa_index() -> list[dict]:
     try:
-        req = urllib.request.Request(IDDAA_EVENTS_URL, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        req = urllib.request.Request(IDDAA_EVENTS_URL, headers={"User-Agent": CHROME_UA, "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=14) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         out = []
@@ -135,171 +127,135 @@ def tag_iddaa(matches: list[dict], iddaa_events: list[dict]) -> int:
     return matched
 
 
-def fetch_fs_day_matches(offset: int) -> list[dict]:
-    url = f"https://local-global.flashscore.ninja/2/x/feed/f_1_{offset}_3_tr-tr_4"
-    try:
-        req = urllib.request.Request(url, headers=FS_HEADERS)
-        with urllib.request.urlopen(req, timeout=14) as resp:
-            raw = resp.read().decode("utf-8", errors="ignore")
-    except Exception:
-        return []
-
-    matches: list[dict] = []
-    current_country, current_league = "", "Diğer Lig"
-    for section in raw.split("~"):
-        if section.startswith("ZA÷"):
-            meta = {}
-            for p in section.split("¬"):
-                if "÷" in p:
-                    k, v = p.split("÷", 1)
-                    meta[k] = v
-            full_lg = meta.get("ZA", "")
-            if ": " in full_lg:
-                current_country, current_league = full_lg.split(": ", 1)
-            else:
-                current_country, current_league = "", full_lg or "Diğer Lig"
-        elif section.startswith("AA÷"):
-            d = {}
-            for p in section.split("¬"):
-                if "÷" in p:
-                    k, v = p.split("÷", 1)
-                    d[k] = v
-            eid = d.get("AA")
-            if not eid:
-                continue
-            ts = int(d.get("AD") or 0)
-            dt = datetime.fromtimestamp(ts, tz=TZ_TR) if ts else datetime.now(TZ_TR)
-            ab = d.get("AB", "1")
-            state = "FINISHED" if ab == "3" else ("LIVE" if ab == "2" else "UPCOMING")
-            ag, ah = d.get("AG", ""), d.get("AH", "")
-            bc, bd = d.get("BC", ""), d.get("BD", "")
-            hg = int(ag) if ag.isdigit() else None
-            ag_away = int(ah) if ah.isdigit() else None
-            h_ht = a_ht = None
-            if hg is not None and ag_away is not None and bc.isdigit() and bd.isdigit():
-                h2, a2 = int(bc), int(bd)
-                if hg >= h2 and ag_away >= a2:
-                    h_ht, a_ht = hg - h2, ag_away - a2
-            ht_ft = None
-            is_rev = False
-            if state == "FINISHED" and None not in (hg, ag_away, h_ht, a_ht):
-                ht_r = "1" if h_ht > a_ht else ("2" if a_ht > h_ht else "X")
-                ft_r = "1" if hg > ag_away else ("2" if ag_away > hg else "X")
-                ht_ft = f"{ht_r}/{ft_r}"
-                is_rev = ht_ft in ("1/2", "2/1")
-            matches.append({
-                "fs_id": eid,
-                "home_pid": d.get("JA"),
-                "away_pid": d.get("JB"),
-                "ts": ts,
-                "date": dt.strftime("%d.%m.%Y"),
-                "short_date": dt.strftime("%d.%m"),
-                "time": dt.strftime("%H:%M"),
-                "day_offset": offset,
-                "country": current_country,
-                "league": current_league,
-                "home": d.get("AE", ""),
-                "away": d.get("AF", ""),
-                "state": state,
-                "live_minute": d.get("BA", "") if state == "LIVE" else "",
-                "hg": hg,
-                "ag": ag_away,
-                "h_ht": h_ht,
-                "a_ht": a_ht,
-                "score": f"{hg}-{ag_away}" if hg is not None and ag_away is not None else None,
-                "ht_score": f"{h_ht}-{a_ht}" if h_ht is not None and a_ht is not None else None,
-                "ht_ft": ht_ft,
-                "is_reversal": is_rev,
-            })
-    return matches
-
-
-def _extract_1x2(odds_list: list[dict], scope: str, bm_ids: tuple[int, ...], home_pid: str | None, away_pid: str | None) -> dict | None:
-    cands = [o for o in (odds_list or []) if o.get("bettingScope") == scope and o.get("bettingType") == "HOME_DRAW_AWAY"]
-    chosen = None
-    for bm in bm_ids:
-        chosen = next((o for o in cands if o.get("bookmakerId") == bm), None)
-        if chosen:
-            break
-    if not chosen:
-        return None
-    items = chosen.get("odds") or []
-    if len(items) != 3:
-        return None
-    draw = next((x for x in items if x.get("eventParticipantId") is None), items[2])
-    non_draw = [x for x in items if x is not draw]
-    if len(non_draw) != 2:
-        return None
-    h = next((x for x in non_draw if home_pid and x.get("eventParticipantId") == home_pid), None)
-    a = next((x for x in non_draw if away_pid and x.get("eventParticipantId") == away_pid), None)
-    if not h or not a or h is a:
-        h, a = non_draw[0], non_draw[1]
-    o_vals = [_round2(h.get("opening") or h.get("value")), _round2(draw.get("opening") or draw.get("value")), _round2(a.get("opening") or a.get("value"))]
-    c_vals = [_round2(h.get("value")), _round2(draw.get("value")), _round2(a.get("value"))]
-    if any(v is None for v in o_vals) or any(v is None for v in c_vals):
-        return None
-    return {"open": o_vals, "close": c_vals, "bookmaker_id": chosen.get("bookmakerId")}
-
-
-def _extract_uk_early_open_consensus(odds_list: list[dict], b365_open: list[float], home_pid: str | None, away_pid: str | None) -> list[dict]:
-    cands = [o for o in (odds_list or []) if o.get("bettingScope") == "FIRST_HALF" and o.get("bettingType") == "HOME_DRAW_AWAY" and o.get("bookmakerId") not in (16, 419)]
-    if len(cands) < 3:
-        return []
-    cols = ["1", "X", "2"]
-    counts = [{} for _ in range(3)]
-    for o in cands:
-        items = o.get("odds") or []
-        if len(items) != 3:
+def _split_js_array(inner: str) -> list[str]:
+    out, buf, in_q = [], [], False
+    i, n = 0, len(inner)
+    while i < n:
+        ch = inner[i]
+        if ch == "'" and (i == 0 or inner[i - 1] != "\\"):
+            in_q = not in_q
+        elif ch == "," and not in_q:
+            out.append("".join(buf).strip().strip("'"))
+            buf = []
+            i += 1
             continue
-        draw = next((x for x in items if x.get("eventParticipantId") is None), items[2])
-        non_draw = [x for x in items if x is not draw]
-        if len(non_draw) != 2:
-            continue
-        h = next((x for x in non_draw if home_pid and x.get("eventParticipantId") == home_pid), None)
-        a = next((x for x in non_draw if away_pid and x.get("eventParticipantId") == away_pid), None)
-        if not h or not a or h is a:
-            h, a = non_draw[0], non_draw[1]
-        vals = [_round2(h.get("opening") or h.get("value")), _round2(draw.get("opening") or draw.get("value")), _round2(a.get("opening") or a.get("value"))]
-        for i, v in enumerate(vals):
-            if v is not None and v in MAGIC_SET:
-                counts[i][v] = counts[i].get(v, 0) + 1
-    out = []
-    for i in range(3):
-        b_ov = b365_open[i]
-        for mv, cnt in counts[i].items():
-            if cnt >= 3 and mv != b_ov and abs(mv - b_ov) / mv <= 0.12:
-                out.append({"col": cols[i], "odd": mv, "bm_count": cnt})
+        buf.append(ch)
+        i += 1
+    out.append("".join(buf).strip().strip("'"))
     return out
 
 
-def fetch_bet365_odds(eid: str, home_pid: str | None, away_pid: str | None) -> dict:
+def _parse_nowgoal_js(raw: str, day_offset: int) -> list[dict]:
+    leagues: dict[int, str] = {}
+    for m in re.finditer(r"B\[(\d+)\]=\[([^\]]+)\]", raw):
+        parts = _split_js_array(m.group(2))
+        if len(parts) >= 3:
+            leagues[int(m.group(1))] = parts[2] or parts[1] or "Diğer Lig"
+
+    matches: list[dict] = []
+    for m in re.finditer(r"A\[(\d+)\]=\[([^\]]+)\]", raw):
+        parts = _split_js_array(m.group(2))
+        if len(parts) < 13 or not parts[0].isdigit():
+            continue
+        sid = parts[0]
+        lg_idx = int(parts[1]) if parts[1].isdigit() else 0
+        try:
+            dt_tr = datetime.strptime(parts[6], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).astimezone(TZ_TR)
+            ts = int(dt_tr.timestamp())
+        except Exception:
+            dt_tr = datetime.now(TZ_TR)
+            ts = int(dt_tr.timestamp())
+
+        raw_st = int(parts[8]) if re.match(r"^-?\d+$", parts[8]) else 0
+        state = "FINISHED" if raw_st == -1 else ("LIVE" if raw_st in (1, 2, 3, 4) else "UPCOMING")
+        hg = int(parts[9]) if parts[9].isdigit() else None
+        ag = int(parts[10]) if parts[10].isdigit() else None
+        h_ht = int(parts[11]) if parts[11].isdigit() else None
+        a_ht = int(parts[12]) if parts[12].isdigit() else None
+        ht_ft = None
+        is_rev = False
+        if state == "FINISHED" and None not in (hg, ag, h_ht, a_ht):
+            ht_r = "1" if h_ht > a_ht else ("2" if a_ht > h_ht else "X")
+            ft_r = "1" if hg > ag else ("2" if ag > hg else "X")
+            ht_ft = f"{ht_r}/{ft_r}"
+            is_rev = ht_ft in ("1/2", "2/1")
+
+        matches.append({
+            "fs_id": f"ng_{sid}",
+            "ng_id": sid,
+            "ng_state": raw_st,
+            "ts": ts,
+            "date": dt_tr.strftime("%d.%m.%Y"),
+            "short_date": dt_tr.strftime("%d.%m"),
+            "time": dt_tr.strftime("%H:%M"),
+            "day_offset": day_offset,
+            "country": "",
+            "league": leagues.get(lg_idx, "Diğer Lig"),
+            "home": parts[4],
+            "away": parts[5],
+            "state": state,
+            "live_minute": "CANLI" if state == "LIVE" else "",
+            "hg": hg,
+            "ag": ag,
+            "h_ht": h_ht,
+            "a_ht": a_ht,
+            "score": f"{hg}-{ag}" if state != "UPCOMING" and hg is not None and ag is not None else None,
+            "ht_score": f"{h_ht}-{a_ht}" if state != "UPCOMING" and h_ht is not None and a_ht is not None else None,
+            "ht_ft": ht_ft,
+            "is_reversal": is_rev,
+        })
+    return matches
+
+
+def fetch_nowgoal_schedule() -> list[dict]:
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    op.addheaders = [("User-Agent", CHROME_UA), ("Referer", f"{NOWGOAL_BASE}/")]
+    try:
+        op.open(f"{NOWGOAL_BASE}/", timeout=8).read(500)
+    except Exception:
+        pass
+    all_m, seen = [], set()
+    for path, offset in [("/gf/data/bf_en-idn1.js", 0), ("/gf/data/finish/bf_en-idn1.js", -1)]:
+        try:
+            raw = op.open(f"{NOWGOAL_BASE}{path}", timeout=12).read().decode("utf-8", errors="ignore")
+            if "var A=" not in raw and path == "/gf/data/bf_en-idn1.js":
+                raw = op.open(f"{NOWGOAL_BASE}/gf/data/bf_en-idn.js", timeout=12).read().decode("utf-8", errors="ignore")
+            if "var A=" in raw:
+                for m in _parse_nowgoal_js(raw, offset):
+                    if m["ng_id"] not in seen:
+                        seen.add(m["ng_id"])
+                        all_m.append(m)
+        except Exception:
+            continue
+    return all_m
+
+
+def fetch_nowgoal_bet365_odds(sid: str, ng_state: int = 0) -> dict:
+    headers = {"User-Agent": CHROME_UA, "Referer": f"{NOWGOAL_BASE}/oddscomp/{sid}"}
     out: dict = {}
-    for geo, sub, bm_ids in (("GB", "GBENG", (16,)), ("IT", "ITRM", (419,))):
-        if "fh" in out and "ft" in out:
-            break
-        url = f"https://global.ds.lsapp.eu/odds/pq_graphql?_hash=oce&eventId={eid}&projectId=2&geoIpCode={geo}&geoIpSubdivisionCode={sub}"
+    for h_flag, key in ((1, "fh"), (0, "ft")):
+        url = f"{NOWGOAL_BASE}/ajax/soccerajax?type=14&t=1&id={sid}&h={h_flag}&s={ng_state}"
         for attempt in range(2):
             try:
-                req = urllib.request.Request(url, headers=GQL_HEADERS)
-                with urllib.request.urlopen(req, timeout=7) as resp:
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=8) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
-                odds_list = ((data.get("data") or {}).get("findOddsByEventId") or {}).get("odds", [])
-                if not odds_list:
-                    break
-                if "fh" not in out:
-                    fh = _extract_1x2(odds_list, "FIRST_HALF", bm_ids, home_pid, away_pid)
-                    if fh:
-                        if geo == "GB":
-                            fh["early_consensus"] = _extract_uk_early_open_consensus(odds_list, fh["open"], home_pid, away_pid)
-                        out["fh"] = fh
-                if "ft" not in out:
-                    ft = _extract_1x2(odds_list, "FULL_TIME", bm_ids, home_pid, away_pid)
-                    if ft:
-                        out["ft"] = ft
+                mix = (data.get("Data") or {}).get("mixodds") or []
+                b365 = next((x for x in mix if str(x.get("cid")) == "8"), None)
+                if b365:
+                    euro = b365.get("euro") or {}
+                    f_obj, l_obj = euro.get("f") or {}, euro.get("l") or {}
+                    o_vals = [_round2(f_obj.get("u")), _round2(f_obj.get("g")), _round2(f_obj.get("d"))]
+                    c_vals = [_round2(l_obj.get("u")), _round2(l_obj.get("g")), _round2(l_obj.get("d"))]
+                    if all(v is not None for v in o_vals) and all(v is not None for v in c_vals):
+                        out[key] = {"open": o_vals, "close": c_vals, "bookmaker_id": 8, "source": "NowGoal Bet365"}
                 break
             except Exception:
                 if attempt == 0:
                     time.sleep(0.15)
+        if key == "fh" and "fh" not in out:
+            break
     return out
 
 
@@ -335,8 +291,6 @@ def _merge_memory(fs_id: str, fh: dict, mem: dict, now_ts: int) -> dict:
         seen[i] = sorted(s)
     entry["seen"] = seen
     entry["last_ts"] = now_ts
-    if entry.get("first_open") and len(entry["first_open"]) == 3:
-        fh["open"] = list(entry["first_open"])
     fh["seen"] = seen
     return fh
 
@@ -363,16 +317,6 @@ def analyze_fh_signal(fh: dict) -> dict:
                 "col": col, "odd": val, "open_odd": ov, "close_odd": cv,
                 "in_open": in_o, "in_close": in_c, "early_consensus": False,
                 "phase": phase, "moved_into": in_c and not in_o,
-            })
-    existing = {h["col"] for h in hits}
-    for ec in fh.get("early_consensus") or []:
-        ev_odd = round(float(ec["odd"]), 2)
-        if ev_odd in MAGIC_SET and ec["col"] not in existing:
-            idx = cols.index(ec["col"])
-            hits.append({
-                "col": ec["col"], "odd": ev_odd, "open_odd": o[idx], "close_odd": c[idx],
-                "in_open": True, "in_close": False, "early_consensus": True,
-                "phase": f"Erken Açılış ({ec['bm_count']} UK büro)", "moved_into": False,
             })
     if not hits:
         return {"has_signal": False, "hits": [], "pick": None, "strength": 0, "summary": ""}
@@ -407,28 +351,20 @@ def analyze_fh_signal(fh: dict) -> dict:
 def main() -> None:
     now = datetime.now(TZ_TR)
     now_ts = int(now.timestamp())
-    all_matches: list[dict] = []
-    seen_ids: set[str] = set()
-    # Scan Today (0), Tomorrow (+1), +2 Days (+2) for earliest opening capture, plus Yesterday (-1) for finished checks
-    for offset in (0, 1, 2, -1):
-        for m in fetch_fs_day_matches(offset):
-            if m["fs_id"] not in seen_ids:
-                seen_ids.add(m["fs_id"])
-                all_matches.append(m)
-
+    all_matches = fetch_nowgoal_schedule()
     iddaa_events = fetch_iddaa_index()
     tag_iddaa(all_matches, iddaa_events)
 
-    upcoming = [m for m in all_matches if m["state"] in ("UPCOMING", "LIVE") and m["day_offset"] in (0, 1, 2)]
-    finished = [m for m in all_matches if m["state"] == "FINISHED" and m["day_offset"] in (0, -1)]
+    upcoming = [m for m in all_matches if m["state"] in ("UPCOMING", "LIVE")]
+    finished = [m for m in all_matches if m["state"] == "FINISHED"]
     upcoming.sort(key=lambda x: (0 if x.get("iddaa_available") else 1, x["ts"]))
     finished.sort(key=lambda x: (0 if x.get("iddaa_available") else 1, -x["ts"]))
 
-    pool = upcoming[:1100] + finished[:150]
-    print(f"[Cloud Sync] Pool={len(pool)} (upcoming={len(upcoming)}, iddaa_events={len(iddaa_events)})", flush=True)
+    pool = upcoming[:400] + finished[:220]
+    print(f"[NowGoal Cloud Sync] Pool={len(pool)} (upcoming={len(upcoming)}, finished={len(finished)}, iddaa={len(iddaa_events)})", flush=True)
 
     def _work(m: dict) -> dict | None:
-        od = fetch_bet365_odds(m["fs_id"], m.get("home_pid"), m.get("away_pid"))
+        od = fetch_nowgoal_bet365_odds(m["ng_id"], m.get("ng_state", 0))
         if "fh" not in od:
             return None
         mc = dict(m)
@@ -438,7 +374,7 @@ def main() -> None:
 
     mem = _load_memory()
     enriched: list[dict] = []
-    with ThreadPoolExecutor(max_workers=32) as ex:
+    with ThreadPoolExecutor(max_workers=24) as ex:
         for res in ex.map(_work, pool):
             if res is not None:
                 res["b365_fh"] = _merge_memory(res["fs_id"], res["b365_fh"], mem, now_ts)
@@ -450,7 +386,7 @@ def main() -> None:
     payload = {
         "updated_at": now.strftime("%d.%m.%Y %H:%M:%S"),
         "updated_ts": now_ts,
-        "source": "24/7 GitHub Actions Cloud Sync + Persistent Opening Memory",
+        "source": "live.nowgoal.life (Bet365 cid=8 • %100 Gerçek İlk Açılış & Kapanış)",
         "magic_odds": MAGIC_ODDS,
         "total_scanned": len(pool),
         "with_bet365_fh": len(enriched),
@@ -461,8 +397,8 @@ def main() -> None:
     }
     LIVE_CACHE_PATH.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     print(
-        f"[Cloud Sync] DONE! Bet365 FH={payload['with_bet365_fh']} | Signals={payload['signal_count']} | "
-        f"iddaa.com VAR={payload['iddaa_matched']} | Memory={len(mem)} matches",
+        f"[NowGoal Cloud Sync] DONE! Bet365 FH={payload['with_bet365_fh']} | Signals={payload['signal_count']} | "
+        f"iddaa.com VAR={payload['iddaa_matched']} | Memory={len(mem)}",
         flush=True,
     )
 
